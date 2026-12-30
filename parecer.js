@@ -57,10 +57,11 @@ function detalhes(o) {
     [['Telefone', telefone(o.telefone)], ['E-mail', o.email], ['Justificativa', o.justificativa]];
 }
 var SUGESTOES = { aproveitamento: ['A ementa não foi enviada.', 'O conteúdo não chega a 75% do componente.', 'A carga horária não chega a 75% do componente.'], proficiencia: ['Não compareceu ao exame.', 'O documento enviado não comprova o conhecimento.'], recurso: [] };
-var OPCOES = { aproveitamento: ['O componente é aproveitado.', 'O estudante precisa cursar o componente.'], proficiencia: ['Nota 6,0 ou mais.', 'Nota abaixo de 6,0 ou não compareceu.'], recurso: ['O recurso é aceito e o pedido fica deferido.', 'Continua o primeiro resultado.'] };
+var OPCOES = { aproveitamento: ['O componente é aproveitado.', 'O estudante precisa cursar o componente.'], proficiencia: ['Nota 60 ou mais.', 'Nota abaixo de 60 ou não compareceu.'], recurso: ['O recurso é aceito e o pedido fica deferido.', 'Continua o primeiro resultado.'] };
 function cartao(o) {
   var aviso = novoRecado(), x = o.parecer || {}, tipo = o.recurso ? 'recurso' : o.tipo;
   return h('article', { class: 'parte parecer', 'data-id': o.id }, [h('p', { class: 'marcas' }, [h('span', { class: 'selo ' + tipo, text: o.recurso ? 'Recurso' : TIPOS[o.tipo] })]), h('h2', { text: o.componente }), h('p', { class: 'sub', text: o.nome + ', matrícula ' + o.matricula + '. ' + o.curso + (o.periodo ? ', ' + o.periodo : '') + '.' }),
+    tipo === 'proficiencia' && !x.respondido && !P.encerrado ? h('p', { class: 'alerta', text: 'A coordenação do curso marca o horário com o estudante. Combine com ela o dia e a hora. Período dos exames: ' + CFG.examesInicio + ' a ' + CFG.examesFim + ', no Campus Gurupi.' }) : null,
     fatos(detalhes(o)), h('div', { class: 'baixar' }, [botao('Baixar os documentos (PDF)', 'sec', function () { return documentos(o, aviso); }, aviso), o.recurso && o.pedidoOriginal ? botao('Baixar o pedido original (PDF)', 'sec', function () { return documentos(o.pedidoOriginal, aviso); }, aviso) : null]), aviso,
     x.respondido ? h('div', { class: 'resposta fim' }, [h('b', { class: x.resultado === 'Deferido' ? 'sim' : 'nao', text: x.resultado + (x.nota ? ', nota ' + x.nota : '') }), x.observacao ? h('p', { text: x.observacao }) : null, h('p', { class: 'sub', text: 'Registrado em ' + x.respondido + '. ' + (x.confirmado ? 'A coordenação já confirmou.' : 'Para mudar, fale com a Gerência de Ensino: ' + CFG.contato + '.') })]) : P.encerrado ? null : resposta(o, tipo)]);
 }
@@ -76,13 +77,13 @@ function resposta(o, tipo) {
   var opcoes = ['Deferido', 'Indeferido'].map(function (v, i) { var r = h('input', { type: 'radio', name: 'r-' + o.id, value: v }); r.onchange = function () { campos.resultado(''); }; return { r: r, el: h('label', { class: 'cartao-op' }, [r, h('span', {}, [h('b', { text: v }), h('span', { text: OPCOES[tipo][i] })])]) }; });
   var nota = h('input', { type: 'text', id: 'n-' + o.id, inputmode: 'decimal', maxlength: 5, autocomplete: 'off', class: 'nota' }), ob = h('textarea', { id: 'o-' + o.id, maxlength: 600 });
   return h('div', { class: 'responder' }, [h('h3', { text: 'Seu parecer' }), campo('resultado', [h('div', { class: 'dupla' }, opcoes.map(function (x) { return x.el; }))]),
-    exame ? campo('nota', [h('label', { 'for': nota.id, text: 'Nota do exame' }), h('p', { class: 'dica', text: 'De 0 a 10. Ela sai no resultado publicado. Em branco se o estudante não fez o exame.' }), nota]) : null,
+    exame ? campo('nota', [h('label', { 'for': nota.id, text: 'Nota do exame' }), h('p', { class: 'dica', text: 'De 0 a 100. A mínima é 60. Ela sai no resultado publicado. Em branco se o estudante não fez o exame.' }), nota]) : null,
     campo('observacao', [h('label', { 'for': ob.id, text: 'Observação' }), h('p', { class: 'dica', text: (exame ? 'Obrigatória se não houver nota.' : 'Obrigatória se for indeferido.') + ' Ela sai no resultado publicado: não escreva dados pessoais.' + (o.recurso && o.tipo === 'proficiencia' ? ' Se a nota do exame mudou, escreva a nova aqui.' : '') }),
       SUGESTOES[tipo].length ? h('div', { class: 'sugestoes' }, SUGESTOES[tipo].map(function (s) { return h('button', { type: 'button', text: s, onclick: function () { if (ob.value.indexOf(s) < 0) ob.value = limpa(ob.value + ' ' + s); campos.observacao(''); } }); })) : null, ob]),
     h('div', { class: 'baixar' }, [botao('Registrar o parecer', '', function () {
       var d = { resultado: (opcoes.filter(function (x) { return x.r.checked; })[0] || { r: {} }).r.value || '', nota: exame ? nota.value : '', observacao: ob.value }, marcar = function (e) { Object.keys(campos).forEach(function (k) { campos[k](e[k]); }); }, e = errosParecer(d, exame);
       marcar(e); if (Object.keys(e).length) throw new Error('Confira os campos marcados.');
-      if (!confirm('Registrar "' + d.resultado + '" para ' + o.nome + ', em ' + o.componente + '? Depois, só a Gerência de Ensino pode reabrir.')) return;
+      if (!confirm('Registrar "' + d.resultado + '"' + (limpa(d.nota) ? ', nota ' + limpa(d.nota).replace('.', ',') + ' de 100,' : '') + ' para ' + o.nome + ', em ' + o.componente + '? Depois, só a Gerência de Ensino pode reabrir.')) return;
       return chamar('darParecer', Object.assign({ id: o.id }, d)).then(function (r) { o.parecer = r.parecer; pintar(o); document.getElementById('recem').scrollIntoView({ block: 'center' }); }, function (er) { marcar(er.erros || {}); throw er; });
     }, aviso)]), aviso]);
 }

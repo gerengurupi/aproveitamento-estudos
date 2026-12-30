@@ -7,12 +7,12 @@
 <title>Aproveitamento de Estudos e Exame de Proficiência – IFTO Campus Gurupi</title>
 <meta name="description" content="Regras, cronograma, requerimento e recurso do edital do Campus Gurupi do IFTO.">
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="comum.css?v=6">
+<link rel="stylesheet" href="comum.css?v=7">
 </head>
 <body>
 <main><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
-<script src="regras.js?v=6"></script>
-<script src="comum.js?v=6"></script>
+<script src="regras.js?v=7"></script>
+<script src="comum.js?v=7"></script>
 <script>
 /** Etapas do cronograma: [quando, o quê, início, fim (o dia inteiro quando não tem hora)] */
 function etapas() {
@@ -45,7 +45,7 @@ iniciar(function () {
         h('h4', { text: 'Regras' }), pontos(['A carga horária e o conteúdo precisam ser iguais em pelo menos 75%.', 'Os documentos devem ter assinatura do gestor da instituição, papel timbrado e carimbo.', 'O aproveitamento não libera pré-requisito automaticamente.'])]),
       h('div', { class: 'caso exame' }, [h('h3', { text: 'Já domino o conteúdo' }), h('p', { text: 'Peça o exame de proficiência: uma prova que mostra que você sabe a matéria.' }),
         h('h4', { text: 'Tenha em mãos' }), pontos(['Documento que comprove o seu conhecimento', 'A justificativa do pedido, que você escreve no formulário']),
-        h('h4', { text: 'Regras' }), pontos(['Você precisa estar matriculado na disciplina e continuar assistindo às aulas.', 'A nota mínima é 6,0. Se não passar, cursa a disciplina ou pede trancamento.', 'Só pode pedir uma vez por disciplina, e não vale para disciplina em que já reprovou.'])])])]),
+        h('h4', { text: 'Regras' }), pontos(['Você precisa estar matriculado na disciplina e continuar assistindo às aulas.', 'A nota vai de 0 a 100, e a mínima é 60. Se não passar, cursa a disciplina ou pede trancamento.', 'Só pode pedir uma vez por disciplina, e não vale para disciplina em que já reprovou.'])])])]),
     h('section', { class: 'bloco' }, [h('h2', { text: 'Cronograma' }), h('ol', { class: 'tempo' }, etapas().map(function (e) {
       var j = janela(e[2], e[3], agora());
       return h('li', { class: j === 'encerrada' ? 'passou' : j === 'aberta' ? 'agora' : '' }, [h('span', { class: 'quando' }, [e[0], j === 'aberta' ? h('span', { class: 'selo', text: 'Hoje' }) : null]), h('span', { text: e[1] })]);

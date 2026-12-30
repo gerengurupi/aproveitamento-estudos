@@ -7,15 +7,15 @@
 <title>Requerimento – Aproveitamento de Estudos e Exame de Proficiência</title>
 <meta name="description" content="Formulário de requerimento do edital do Campus Gurupi do IFTO.">
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="comum.css?v=6">
+<link rel="stylesheet" href="comum.css?v=7">
 </head>
 <body>
 <main class="form"><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
-<script src="regras.js?v=6"></script>
-<script src="componentes.js?v=6"></script>
-<script src="comum.js?v=6"></script>
-<script src="processo.js?v=6"></script>
-<script src="formulario.js?v=6"></script>
+<script src="regras.js?v=7"></script>
+<script src="componentes.js?v=7"></script>
+<script src="comum.js?v=7"></script>
+<script src="processo.js?v=7"></script>
+<script src="formulario.js?v=7"></script>
 <script>
 // Os nomes das perguntas seguem o formulário Google que este site substitui; a identificação vem primeiro, como no site do TCC.
 function esquecerCampos(ids) { ids.forEach(function (k) { delete CAMPOS[k]; delete ERROS[k]; }); }
@@ -64,7 +64,7 @@ function pintarComponente() {
 /* ---------- 3. orientações e 5. o que muda com o tipo de pedido ---------- */
 var TEXTO = {
   aproveitamento: ['Os documentos devem estar assinados pelo gestor da instituição de origem, em papel timbrado e carimbado.', 'A equivalência mínima é de 75% da carga horária e do conteúdo.', 'O aproveitamento não libera pré-requisito automaticamente.', 'Faça um requerimento para cada componente curricular.'],
-  proficiencia: ['É preciso estar matriculado no componente, nunca ter reprovado nele e nunca ter pedido o exame dele.', 'Você continua obrigado a frequentar as aulas durante o processo.', 'O exame é no Campus Gurupi. Para marcar o horário, entre em contato com a coordenação do seu curso.', 'A nota mínima é 6,0. Se reprovar, você cursa o componente ou pede trancamento.']
+  proficiencia: ['É preciso estar matriculado no componente, nunca ter reprovado nele e nunca ter pedido o exame dele.', 'Você continua obrigado a frequentar as aulas durante o processo.', 'O exame é no Campus Gurupi. Para marcar o horário, entre em contato com a coordenação do seu curso.', 'A nota vai de 0 a 100, e a mínima é 60. Se reprovar, você cursa o componente ou pede trancamento.']
 };
 function disciplina(k, titulo, dica) {
   return h('div', { class: 'disciplina', role: 'group', 'aria-label': titulo }, [h('h3', { text: titulo }), dica ? h('p', { class: 'dica', text: dica }) : null,

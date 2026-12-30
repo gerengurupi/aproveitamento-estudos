@@ -144,14 +144,14 @@ function erroDoProfessor(x) {
   if (!/^\S{2,} .*\S/.test(limpa(x.nome))) return 'Escreva o nome e o sobrenome do professor.';
   return /^[a-z0-9._%+-]+@([a-z0-9-]+\.)*ifto\.edu\.br$/.test(limpa(x.email).toLowerCase()) ? '' : 'Use o e-mail institucional do professor, que termina com @ifto.edu.br.';
 }
-/** d = {resultado: 'Deferido' ou 'Indeferido', nota, observacao}. exame = é um pedido de exame (recurso não tem nota). */
+/** d = {resultado: 'Deferido' ou 'Indeferido', nota, observacao}. exame = é um pedido de exame (recurso não tem nota). A nota vai de 0 a 100, e a mínima é 60. */
 function errosParecer(d, exame) {
   var e = {}, ob = limpa(d.observacao), n = exame ? limpa(d.nota).replace(',', '.') : '', sim = d.resultado === 'Deferido';
   if (!sim && d.resultado !== 'Indeferido') e.resultado = 'Escolha Deferido ou Indeferido.';
-  if (n && (!/^\d{1,2}(\.\d{1,2})?$/.test(n) || Number(n) > 10)) e.nota = 'Escreva a nota de 0 a 10. Exemplo: 7,5';
+  if (n && (!/^(0|[1-9]\d{0,2})(\.\d{1,2})?$/.test(n) || Number(n) > 100)) e.nota = 'Escreva a nota de 0 a 100. Exemplo: 75';
   else if (exame && sim && !n) e.nota = 'Escreva a nota do exame.';
-  else if (n && sim && Number(n) < 6) e.nota = 'Com nota abaixo de 6,0, o resultado é Indeferido.';
-  else if (n && d.resultado === 'Indeferido' && Number(n) >= 6) e.nota = 'Com nota 6,0 ou mais, o resultado é Deferido.';
+  else if (n && sim && Number(n) < 60) e.nota = 'Com nota abaixo de 60, o resultado é Indeferido. A nota vai de 0 a 100.';
+  else if (n && d.resultado === 'Indeferido' && Number(n) >= 60) e.nota = 'Com nota 60 ou mais, o resultado é Deferido.';
   if (d.resultado === 'Indeferido' && !n && ob.length < 5) e.observacao = 'Escreva o motivo. Ele sai no resultado.';
   else if (ob.length > 600) e.observacao = 'O texto pode ter até 600 letras.';
   return e;

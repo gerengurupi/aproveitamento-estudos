@@ -41,7 +41,7 @@ function linhasDoPedido(p) {
 function quadroDoProfessor(p) {
   if (p.parecer && p.parecer.respondido) return linhasDoParecer(p.parecer);
   return (p.tipo === 'aproveitamento' ? [['Carga horária equivalente (mínimo de 75%)', '(   ) Sim   (   ) Não'], ['Conteúdo equivalente (mínimo de 75%)', '(   ) Sim   (   ) Não'], ['Parecer', '(   ) Deferido   (   ) Indeferido'], ['Justificativa', '\n']] :
-    [['Data e horário do exame', ''], ['Nota (mínimo de 6,0)', ''], ['Resultado', '(   ) Aprovado   (   ) Reprovado   (   ) Não compareceu'], ['Observações', '\n']]).concat([['Professor(a)', '']]);
+    [['Data e horário do exame', ''], ['Nota (de 0 a 100, mínimo de 60)', ''], ['Resultado', '(   ) Aprovado   (   ) Reprovado   (   ) Não compareceu'], ['Observações', '\n']]).concat([['Professor(a)', '']]);
 }
 
 function linhasDoParecer(x) {
@@ -75,7 +75,7 @@ function tituloDoCurso(c) { return 'Curso ' + (/^T[eé]c/.test(c) ? c.replace(/^
 /** O que sai na tabela para um parecer confirmado; null se ainda falta. A nota do exame vai na Observação (escolha do dono, 30/12/2026). */
 function saidaDoParecer(o) {
   var x = o.parecer; if (!x || !x.confirmado) return null;
-  var nota = x.nota && 'Nota: ' + (/,/.test(x.nota) ? x.nota : x.nota + ',0') + (x.resultado === 'Indeferido' ? ' (mínimo de 6,0).' : '.');
+  var nota = x.nota && 'Nota: ' + x.nota + (x.resultado === 'Indeferido' ? ' (mínimo de 60).' : '.');
   return { resultado: x.resultado.toUpperCase(), observacao: [nota, x.observacao].filter(Boolean).join(' ') };
 }
 /** k = 'pedidos', 'recursos' ou 'final' (o pedido, com o que mudou no recurso dele). */
