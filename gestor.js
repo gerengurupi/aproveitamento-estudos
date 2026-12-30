@@ -1,36 +1,7 @@
-// Área da Gerência e das coordenações: pedidos, planilha, PDF e Word de cada estudante. Só para a Gerência: resultado em Word e PDFs para o SEI, estudantes, coordenações e datas.
-var TOKEN = '', P = null, ABA = 'pedidos', FILTRO = { curso: '', tipo: '', busca: '' };
-try { TOKEN = sessionStorage.getItem('ae_area') || ''; } catch (e) { /* sem espaço: pede a senha de novo */ }
-
-function lembrar(t) { TOKEN = t || ''; try { if (t) sessionStorage.setItem('ae_area', t); else sessionStorage.removeItem('ae_area'); } catch (e) { /* só não lembra */ } }
-function recado(onde, classe, nos) { onde.className = 'recado ' + classe; onde.innerHTML = ''; [].concat(nos || []).forEach(function (n) { onde.appendChild(typeof n === 'string' ? h('p', { text: n }) : n); }); }
-function novoRecado() { return h('div', { class: 'recado', role: 'status' }); }
-function motivo(e) { return e && e.rede ? 'Sem resposta do servidor. Verifique a internet e tente de novo.' : e && e.message || String(e); }
-
-/** Chamada com login. Sessão vencida volta para a entrada. */
-function chamar(acao, dados, segundos) {
-  return api(acao, Object.assign({ token: TOKEN }, dados || {}), segundos || 60).then(function (r) {
-    if (r.sair) { lembrar(''); telaEntrada(r.erro); throw new Error(r.erro); }
-    if (!r.ok) { var e = new Error(r.erro); e.erros = r.erros; throw e; }
-    return r;
-  });
-}
-/** Botão que trava enquanto trabalha e mostra o que deu errado. */
-function botao(texto, classe, fazer, aviso) {
-  var b = h('button', { type: 'button', class: 'btn ' + classe, text: texto });
-  b.onclick = function () { b.disabled = true; if (aviso) recado(aviso, ''); Promise.resolve().then(fazer).catch(function (e) { if (aviso) recado(aviso, 'ruim', motivo(e)); }).then(function () { b.disabled = false; }); };
-  return b;
-}
-function baixar(conteudo, nome, tipo) {
-  var a = h('a', { href: URL.createObjectURL(new Blob([conteudo], { type: tipo })), download: nome });
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-}
-/** As bibliotecas só descem quando são usadas. */
-var LIBS = {};
-function lib(arquivo, nome) {
-  return LIBS[nome] = LIBS[nome] || new Promise(function (ok, ruim) { document.head.appendChild(h('script', { src: 'lib/' + arquivo, onload: function () { ok(window[nome]); }, onerror: function () { delete LIBS[nome]; ruim(new Error('Não deu para carregar uma parte da página. Verifique a internet e tente de novo.')); } })); });
-}
-function bytesDe(b64) { var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+// Área da Gerência e das coordenações: pedidos e pareceres dos professores. Só para a Gerência: resultado em Word para o SEI, estudantes, coordenações e datas.
+// Usa area.js, processo.js, word.js e pacote.js.
+var P = null, ABA = 'pedidos', FILTRO = { curso: '', tipo: '', busca: '' };
+retomar('ae_area');
 
 /* ---------- entrada (como no site do TCC) ---------- */
 function senhaEm(id, rotulo, dica, auto) { return { el: h('div', { class: 'campo' }, [h('label', { 'for': id, text: rotulo }), dica ? h('p', { class: 'dica', text: dica }) : null, h('input', { id: id, type: 'password', autocomplete: auto || 'current-password' })]), valor: function () { return document.getElementById(id).value; } }; }
@@ -70,16 +41,16 @@ function sair() { lembrar(''); FILTRO = { curso: '', tipo: '', busca: '' }; ABA 
 function carregar() {
   if (!TOKEN) { telaEntrada(); return Promise.resolve(); }
   mostrar(h('div', { class: 'carrega', text: 'Carregando os pedidos…' }));
-  return chamar('painel').then(function (r) { if (r.trocar) return telaNovaSenha(r.nome); P = r; usarDatas(r); faixa(); if (!r.gestor) ABA = 'pedidos'; pintar(); }, function (e) {
+  return chamar('painel').then(function (r) { if (r.trocar) return telaNovaSenha(r.nome); var nova = !P; P = r; usarDatas(r); faixa(); if (nova && !r.gestor && r.podeIndicar && r.podeIndicar.pedidos && r.pedidos.length) ABA = 'pareceres'; pintar(); }, function (e) {
     if (TOKEN) mostrar(h('div', { class: 'fechado' }, [h('h2', { text: 'Os pedidos não carregaram' }), h('p', { text: motivo(e) }), h('button', { class: 'btn', text: 'Tentar de novo', onclick: function () { carregar(); } })]));
   });
 }
 function pintar() {
-  var abas = P.gestor ? [['pedidos', 'Pedidos'], ['estudantes', 'Estudantes'], ['coordenacoes', 'Coordenações'], ['datas', 'Datas']] : [];
+  var abas = [['pedidos', 'Pedidos'], ['pareceres', 'Pareceres']].concat(P.gestor ? [['estudantes', 'Estudantes'], ['coordenacoes', 'Coordenações'], ['datas', 'Datas']] : []);
   mostrar([h('div', { class: 'cabeca' }, [h('div', {}, [h('h1', { text: P.gestor ? 'Gerência de Ensino' : P.cursos.join(' e ') }), h('p', { class: 'sub', text: (P.gestor ? '' : P.nome ? P.nome + '. ' : '') + 'Atualizado em ' + P.atualizado + '.' })]),
     h('div', { class: 'cabeca-acoes' }, [h('button', { class: 'btn sec', text: 'Atualizar', onclick: function () { carregar(); } }), h('button', { class: 'btn sec', text: 'Sair', onclick: sair })])]),
-    abas.length ? h('nav', { class: 'abas' }, abas.map(function (a) { return h('button', { type: 'button', 'aria-current': a[0] === ABA ? 'page' : null, text: a[1], onclick: function () { ABA = a[0]; pintar(); } }); })) : null]
-    .concat(ABA === 'estudantes' ? abaEstudantes() : ABA === 'coordenacoes' ? abaCoordenacoes() : ABA === 'datas' ? abaDatas() : abaPedidos()));
+    h('nav', { class: 'abas' }, abas.map(function (a) { return h('button', { type: 'button', 'aria-current': a[0] === ABA ? 'page' : null, text: a[1], onclick: function () { ABA = a[0]; pintar(); } }); }))]
+    .concat(ABA === 'pareceres' ? abaPareceres() : ABA === 'estudantes' ? abaEstudantes() : ABA === 'coordenacoes' ? abaCoordenacoes() : ABA === 'datas' ? abaDatas() : abaPedidos()));
 }
 
 /* ---------- pedidos de teste (só a Gerência, antes de as inscrições abrirem) ---------- */
@@ -93,18 +64,22 @@ function blocoTestes() {
 }
 
 /* ---------- o que vai para o SEI (só a Gerência) ---------- */
-function buscarArquivos(id) {
-  var pedir = function (vez) { return chamar('arquivos', { id: id }, 180).catch(function (e) { if (!e.rede || vez > 2) throw e; return new Promise(function (ok) { setTimeout(ok, 1500 * vez); }).then(function () { return pedir(vez + 1); }); }); };
-  return pedir(1).then(function (r) { return r.arquivos.map(function (a) { return { nome: a.nome, bytes: bytesDe(a.base64) }; }); });
-}
-function pegarPdfLib() { return lib('pdf-lib.min.js', 'PDFLib'); }
-function mega(n) { return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
 /** O Word com todos os cursos. Busca a lista de novo, para não faltar quem enviou com a página aberta. */
 async function baixarResultado(k, aviso) {
   recado(aviso, '', 'Buscando a lista…');
-  var r = await chamar('painel');
+  var r = await chamar('painel'), c = contaDoResultado(r.pedidos, r.recursos, k);
   baixar(await resultadoDocx(await lib('jszip.min.js', 'JSZip'), r.cursos, porEstudante(r.pedidos, r.recursos), k, CFG), RESULTADO[k].titulo + ' ' + CFG.semestre.replace('/', '.') + '.docx', TIPO_WORD);
-  recado(aviso, 'bom', 'Baixado. Abra no Word, copie tudo e cole no SEI.' + (CFG.edital ? '' : ' O número do edital está em branco: complete antes de publicar.'));
+  recado(aviso, c.falta ? 'ruim' : 'bom', ['Baixado. Abra no Word, copie tudo e cole no SEI.', c.falta ? plural(c.falta, 'linha saiu', 'linhas saíram') + ' em branco, porque o parecer ainda não foi confirmado.' : 'Todos os resultados estão preenchidos.', CFG.edital ? '' : 'O número do edital está em branco: complete antes de publicar.'].filter(Boolean));
+}
+/** O comprovante para o processo: quem deu cada parecer, quando, e quem confirmou. */
+async function baixarPareceres(aviso) {
+  recado(aviso, '', 'Buscando a lista…');
+  var r = await chamar('painel'), l = r.pedidos.map(function (p) { return Object.assign({ recurso: false }, p); }).concat(r.recursos.map(function (p) { return Object.assign({ recurso: true }, p); })).filter(function (x) { return x.parecer && x.parecer.respondido; });
+  if (!l.length) throw new Error('Nenhum professor respondeu ainda.');
+  l.sort(function (a, b) { return r.cursos.indexOf(a.curso) - r.cursos.indexOf(b.curso) || a.nome.localeCompare(b.nome, 'pt-BR'); });
+  var brasao = await fetch('brasao.jpg').then(function (x) { return x.ok ? x.arrayBuffer() : null; }).then(function (b) { return b && new Uint8Array(b); }, function () { return null; });
+  baixar(await montarProcesso(await pegarPdfLib(), folhaDosPareceres(l, CFG, r.atualizado), [], brasao), nomeDoArquivo('Pareceres dos professores ' + CFG.semestre.replace('/', '.') + (r.cursos.length === 1 ? ' - ' + r.cursos[0] : '')) + '.pdf', 'application/pdf');
+  recado(aviso, 'bom', 'PDF baixado, com ' + plural(l.length, 'parecer', 'pareceres') + '.');
 }
 async function baixarPdfs(curso, k, aviso) {
   recado(aviso, '', 'Buscando a lista…');
@@ -118,17 +93,17 @@ async function baixarPdfs(curso, k, aviso) {
 function blocoProcessos() {
   var es = porEstudante(P.pedidos, P.recursos), aberto = function (ini, fim) { return janela(CFG[ini], CFG[fim], agora()) === 'aberta'; };
   var linha = function (dados, titulo, texto, botoes, aviso) { return h('li', dados, [h('span', { class: 'oque' }, [h('b', { text: titulo }), h('span', { text: texto })]), h('span', { class: 'acao' }, botoes), aviso]); };
-  var documento = function (k, titulo, texto, rotulo) { var aviso = novoRecado(); return linha({ 'data-documento': k }, titulo, texto, [botao(rotulo, '', function () { return baixarResultado(k, aviso); }, aviso)], aviso); };
-  return h('section', { class: 'parte processos' }, [h('h2', { text: 'Para levar ao SEI' }), h('p', { style: 'margin:8px 0 0', text: 'O resultado sai pronto em Word, com todos os cursos, no formato do que é publicado. Os professores preenchem no SEI e a comissão publica o mesmo documento.' }),
+  var documento = function (k, texto, rotulo) { var aviso = novoRecado(), c = contaDoResultado(P.pedidos, P.recursos, k); return linha({ 'data-documento': k }, RESULTADO[k].titulo, texto + ' ' + (c.falta ? 'Confirmados: ' + (c.total - c.falta) + ' de ' + c.total + '. O resto sai em branco.' : 'Tudo confirmado.'), [botao(rotulo, '', function () { return baixarResultado(k, aviso); }, aviso)], aviso); }, avisoPdf = novoRecado();
+  return h('section', { class: 'parte processos' }, [h('h2', { text: 'Para levar ao SEI' }), h('p', { style: 'margin:8px 0 0', text: 'O resultado sai pronto em Word, com todos os cursos, já com o que os professores responderam e as coordenações confirmaram.' }),
     aberto('requerimentoInicio', 'requerimentoFim') ? h('p', { class: 'alerta', text: 'O prazo vai até ' + dataHora(CFG.requerimentoFim) + '. Baixe depois, para não faltar ninguém.' }) : aberto('recursoInicio', 'recursoFim') ? h('p', { class: 'alerta', text: 'O prazo do recurso vai até ' + dataHora(CFG.recursoFim) + '. Baixe os recursos depois.' }) : null,
-    h('ul', { class: 'itens' }, [documento('pedidos', 'Resultado preliminar', 'Uma tabela por curso, com Resultado e Observação em branco.', 'Baixar o resultado (Word)'), P.recursos.length ? documento('recursos', 'Decisão dos recursos', 'Só os pedidos com recurso, no mesmo formato.', 'Baixar a decisão (Word)') : null].filter(Boolean)),
-    h('h3', { text: 'PDFs dos estudantes, por curso' }),
-    h('ul', { class: 'itens' }, P.cursos.map(function (c) {
+    h('ul', { class: 'itens' }, [documento('pedidos', 'Uma tabela por curso.', 'Baixar o resultado (Word)'), P.recursos.length ? documento('recursos', 'Só os pedidos com recurso.', 'Baixar a decisão (Word)') : null, P.soTestes || janela(CFG.recursoInicio, CFG.recursoFim, agora()) === 'encerrada' ? documento('final', 'O preliminar, com o que mudou nos recursos.', 'Baixar o resultado final (Word)') : null,
+      linha({ 'data-documento': 'pareceres' }, 'Pareceres dos professores', 'Quem respondeu, quando, e quem confirmou. É o comprovante para o processo.', [botao('Baixar os pareceres (PDF)', 'sec', function () { return baixarPareceres(avisoPdf); }, avisoPdf)], avisoPdf)].filter(Boolean)),
+    h('details', { class: 'como' }, [h('summary', { text: 'PDFs dos estudantes, por curso' }), h('p', { class: 'sub', style: 'margin:8px 0 0', text: 'Os professores já abrem os documentos pelo link. Baixe se quiser guardar no processo.' }), h('ul', { class: 'itens' }, P.cursos.map(function (c) {
       var d = es.filter(function (e) { return e.curso === c; }), aviso = novoRecado(), soma = function (k) { return d.reduce(function (s, e) { return s + e[k].length; }, 0); }, np = soma('pedidos'), nr = soma('recursos'); if (!np && !nr) return null;
       return linha({ 'data-curso': c }, c, plural(d.length, 'estudante', 'estudantes') + ', ' + plural(np, 'pedido', 'pedidos') + (nr ? ' e ' + plural(nr, 'recurso', 'recursos') : ''),
         [np ? botao('Baixar os PDFs', 'sec', function () { return baixarPdfs(c, 'pedidos', aviso); }, aviso) : null, nr ? botao('Baixar os recursos', 'sec', function () { return baixarPdfs(c, 'recursos', aviso); }, aviso) : null], aviso);
-    }).filter(Boolean)),
-    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['Baixe o resultado preliminar em Word e os PDFs de cada curso. Os PDFs vêm em um .zip: extraia.', 'No SEI, crie o documento do resultado, copie tudo do Word e cole.', 'Inclua os PDFs dos estudantes como documentos externos, com acesso restrito: eles têm CPF e dados pessoais.', 'Cada professor escreve DEFERIDO ou INDEFERIDO em Resultado e, se precisar, explica em Observação.', 'Com tudo preenchido, a comissão confere o número do edital, a Direção-Geral assina e o resultado é publicado.', 'Se houver recursos, "Decisão dos recursos" e "Baixar os recursos" aparecem aqui.', 'Para o resultado final, copie o preliminar, troque PRELIMINAR por FINAL e atualize o que mudou com os recursos.'].map(function (t) { return h('li', { text: t }); }))])]);
+    }).filter(Boolean))]),
+    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['Depois do prazo, cada coordenação indica os professores na aba Pareceres. O site manda o link a cada um.', 'O professor responde pelo link e a coordenação confirma.', 'Com tudo confirmado, baixe o resultado preliminar em Word e os pareceres em PDF.', 'No SEI, crie o documento do resultado, copie tudo do Word e cole. Confira o número do edital.', 'Inclua o PDF dos pareceres como documento externo, com acesso restrito: ele tem dados pessoais.', 'A Direção-Geral assina e o resultado é publicado.', 'Depois do prazo do recurso, faça o mesmo com a decisão dos recursos e o resultado final, que aparecem aqui.'].map(function (t) { return h('li', { text: t }); }))])]);
 }
 
 /* ---------- pedidos ---------- */
@@ -138,7 +113,6 @@ function filtrados() {
   var es = porEstudante(P.pedidos, P.recursos).filter(function (e) { return e.pedidos.concat(e.recursos).some(serve); }), soma = function (k) { return es.reduce(function (l, e) { return l.concat(e[k]); }, []); };
   return { es: es, pedidos: soma('pedidos'), recursos: soma('recursos') };
 }
-function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
 function lista(id, rotulo, opcoes, valor, mudar) {
   var s = h('select', { id: id }, opcoes.map(function (o) { return h('option', { value: o[0], text: o[1] }); })); s.value = valor; s.onchange = function () { mudar(s.value); };
   return h('div', { class: 'campo' }, [h('label', { 'for': id, text: rotulo }), s]);
@@ -156,7 +130,7 @@ function abaPedidos() {
     if (!P.pedidos.length) corpo.appendChild(h('div', { class: 'parte' }, [h('h2', { text: 'Nenhum pedido ainda' }), h('p', { style: 'margin:8px 0 0', text: 'O requerimento fica aberto de ' + dataHora(CFG.requerimentoInicio) + ' até ' + dataHora(CFG.requerimentoFim) + '. Os pedidos aparecem aqui assim que chegam.' })]));
   }
   refazer();
-  return [P.soTestes && P.pedidos.length + P.recursos.length ? blocoTestes() : null, P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'A Gerência de Ensino leva ao SEI o PDF de cada estudante e a planilha do resultado, onde os professores escrevem Deferido ou Indeferido. Aqui você consulta os pedidos.' }),
+  return [P.soTestes && P.pedidos.length + P.recursos.length ? blocoTestes() : null, P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'Aqui você consulta os pedidos. Os professores são indicados na aba Pareceres.' }),
     h('div', { class: 'filtros' }, [P.cursos.length > 1 ? lista('f-curso', 'Curso', [['', 'Todos os cursos']].concat(P.cursos.map(function (c) { return [c, c]; })), FILTRO.curso, function (v) { FILTRO.curso = v; refazer(); }) : null,
       lista('f-tipo', 'Tipo de pedido', [['', 'Os dois']].concat(Object.keys(TIPOS).map(function (t) { return [t, TIPOS[t]]; })), FILTRO.tipo, function (v) { FILTRO.tipo = v; refazer(); }), h('div', { class: 'campo' }, [h('label', { 'for': 'f-busca', text: 'Procurar' }), busca])]),
     h('div', { class: 'baixar' }, [botao('Baixar a planilha (Excel)', '', function () { return baixarPlanilha(filtrados()); }, aviso), botao('Word de cada estudante (.zip)', 'sec', function () { return baixarTodos(filtrados(), aviso); }, aviso)]), aviso, conta]) : null,
@@ -172,7 +146,7 @@ function cartao(e) {
       botao('Word do estudante', 'sec', function () { return lib('jszip.min.js', 'JSZip').then(function (z) { return fichaDocx(z, e, CFG); }).then(function (b) { baixar(b, nomeDoArquivo(e.nome + ' - ' + e.matricula) + '.docx', TIPO_WORD); recado(aviso, 'bom', 'Word baixado.'); }); }, aviso)]), aviso]);
 }
 function item(o, tipo, classe, texto, unico, aviso, e) {
-  return h('li', {}, [h('span', { class: 'selo ' + classe, text: tipo }), h('span', { class: 'oque' }, [h('b', { text: texto }), h('span', { text: 'Enviado em ' + o.data + (o.status ? '. ' + o.status : '') })]), unico ? null : botao('Só este PDF', 'link', function () { return baixarPdf(e, [o], aviso, ' - ' + (classe === 'recurso' ? 'Recurso ' : '') + o.componente); }, aviso)]);
+  return h('li', {}, [h('span', { class: 'selo ' + classe, text: tipo }), h('span', { class: 'oque' }, [h('b', { text: texto }), h('span', { text: 'Enviado em ' + o.data + '. ' + (o.status || SITUACAO[situacao(o)][0]) + (o.parecer && o.parecer.respondido ? ': ' + o.parecer.resultado : '') + '.' })]), unico ? null : botao('Só este PDF', 'link', function () { return baixarPdf(e, [o], aviso, ' - ' + (classe === 'recurso' ? 'Recurso ' : '') + o.componente); }, aviso)]);
 }
 async function baixarPdf(e, itens, aviso, sufixo) {
   recado(aviso, '', 'Buscando os documentos…');
@@ -188,13 +162,13 @@ async function baixarTodos(f, aviso) {
   baixar(await z.generateAsync({ type: 'uint8array' }), nomeDoArquivo('Pedidos em Word ' + CFG.semestre.replace('/', '.') + (cursos.length === 1 ? ' - ' + cursos[0] : '')) + '.zip', 'application/zip');
   recado(aviso, 'bom', plural(es.length, 'arquivo Word', 'arquivos Word') + ' no .zip, um por estudante.');
 }
-/** Uma linha por pedido, pronta para filtrar, com as colunas da avaliação em branco. */
+/** Uma linha por pedido, pronta para filtrar, com o parecer no fim. */
 function linhasDaPlanilha(f) {
   var rec = {}; f.recursos.forEach(function (r) { rec[r.pedido] = r; });
-  var d = function (p, i, k) { return p.disciplinas[i] ? p.disciplinas[i][k] : ''; };
-  return { Pedidos: [['Protocolo (matrícula)', 'Estudante', 'Curso', 'Tipo de pedido', 'Componente curricular', 'Ano/Período', 'Data e hora', 'Telefone', 'E-mail', 'Representante legal', 'Instituição', 'Sigla', 'Curso de origem', 'Disciplina 1', 'Nota 1', 'CH 1', 'Disciplina 2', 'Nota 2', 'CH 2', 'Justificativa', 'Na lista de estudantes', 'Recurso', 'Professor(a)', 'Resultado', 'Observações']]
-    .concat(f.pedidos.map(function (p) { return [p.matricula, p.nome, p.curso, TIPOS[p.tipo], p.componente, p.periodo, p.data, p.telefone, p.email, p.representante, p.instituicao, p.sigla, p.cursoOrigem, d(p, 0, 'nome'), d(p, 0, 'nota'), d(p, 0, 'ch'), d(p, 1, 'nome'), d(p, 1, 'nota'), d(p, 1, 'ch'), p.justificativa, p.lista, rec[p.id] ? 'Sim, em ' + rec[p.id].data : '', '', p.status, '']; })),
-    Recursos: [['Protocolo (matrícula)', 'Estudante', 'Curso', 'Tipo de pedido', 'Componente curricular', 'Data e hora', 'Fundamentação', 'Decisão', 'Justificativa da decisão']].concat(f.recursos.map(function (r) { return [r.matricula, r.nome, r.curso, TIPOS[r.tipo], r.componente, r.data, r.fundamentacao, r.status, '']; })) };
+  var d = function (p, i, k) { return p.disciplinas[i] ? p.disciplinas[i][k] : ''; }, doParecer = function (o, nota) { var x = o.parecer || {}; return [x.professor || '', x.resultado || o.status].concat(nota ? [x.nota || ''] : [], x.observacao || '', SITUACAO[situacao(o)][0]); };
+  return { Pedidos: [['Protocolo (matrícula)', 'Estudante', 'Curso', 'Tipo de pedido', 'Componente curricular', 'Ano/Período', 'Data e hora', 'Telefone', 'E-mail', 'Representante legal', 'Instituição', 'Sigla', 'Curso de origem', 'Disciplina 1', 'Nota 1', 'CH 1', 'Disciplina 2', 'Nota 2', 'CH 2', 'Justificativa', 'Na lista de estudantes', 'Recurso', 'Professor(a)', 'Resultado', 'Nota do exame', 'Observações', 'Situação do parecer']]
+    .concat(f.pedidos.map(function (p) { return [p.matricula, p.nome, p.curso, TIPOS[p.tipo], p.componente, p.periodo, p.data, p.telefone, p.email, p.representante, p.instituicao, p.sigla, p.cursoOrigem, d(p, 0, 'nome'), d(p, 0, 'nota'), d(p, 0, 'ch'), d(p, 1, 'nome'), d(p, 1, 'nota'), d(p, 1, 'ch'), p.justificativa, p.lista, rec[p.id] ? 'Sim, em ' + rec[p.id].data : ''].concat(doParecer(p, true)); })),
+    Recursos: [['Protocolo (matrícula)', 'Estudante', 'Curso', 'Tipo de pedido', 'Componente curricular', 'Data e hora', 'Fundamentação', 'Professor(a)', 'Decisão', 'Justificativa da decisão', 'Situação do parecer']].concat(f.recursos.map(function (r) { return [r.matricula, r.nome, r.curso, TIPOS[r.tipo], r.componente, r.data, r.fundamentacao].concat(doParecer(r)); })) };
 }
 function baixarPlanilha(f) {
   return lib('xlsx.full.min.js', 'XLSX').then(function (X) {
@@ -202,6 +176,75 @@ function baixarPlanilha(f) {
     Object.keys(l).forEach(function (nome) { if (nome === 'Recursos' && l[nome].length < 2) return; var s = X.utils.aoa_to_sheet(l[nome]); s['!cols'] = l[nome][0].map(function (_, i) { return { wch: Math.min(45, 2 + Math.max.apply(null, l[nome].map(function (x) { return String(x[i] || '').length; }))) }; }); s['!autofilter'] = { ref: s['!ref'] }; X.utils.book_append_sheet(w, s, nome); });
     baixar(X.write(w, { type: 'array', bookType: 'xlsx' }), nomeDoArquivo('Pedidos de aproveitamento e proficiência ' + CFG.semestre.replace('/', '.') + (FILTRO.curso || P.cursos.length === 1 ? ' - ' + (FILTRO.curso || P.cursos[0]) : '')) + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
+}
+
+/* ---------- pareceres: a coordenação indica o professor e confirma a resposta ---------- */
+var SITUACAO = [['Sem professor', 'nada'], ['Resposta para confirmar', 'recurso'], ['Esperando o professor', 'proficiencia'], ['Parecer confirmado', '']];
+function situacao(o) { var x = o.parecer; return !x || !x.email ? 0 : x.confirmado ? 3 : x.respondido ? 1 : 2; }
+/** Os pedidos e recursos do filtro, juntos quando são do mesmo componente e do mesmo professor: a indicação vale para o grupo. */
+function gruposDePareceres() {
+  var r = {}, original = {}; P.pedidos.forEach(function (p) { original[p.id] = p.parecer; });
+  [P.pedidos, P.recursos].forEach(function (l, rec) { l.forEach(function (o) {
+    if (FILTRO.curso && o.curso !== FILTRO.curso) return;
+    var x = o.parecer || {}, de = rec && !x.email && original[o.pedido] || {}, k = [rec, o.curso, o.tipo, o.componente, x.email || '', de.email || ''].join('|');
+    (r[k] = r[k] || { recurso: !!rec, curso: o.curso, tipo: o.tipo, componente: o.componente, email: x.email || '', nome: x.professor || '', sugestao: de.email ? de : null, itens: [] }).itens.push(o);
+  }); });
+  // os recursos na frente (são o assunto do momento quando existem) e, em cada curso, primeiro o que pede uma ação
+  return Object.keys(r).map(function (k) { return r[k]; }).sort(function (a, b) { var s = function (g) { return Math.min.apply(null, g.itens.map(situacao)); }; return b.recurso - a.recurso || P.cursos.indexOf(a.curso) - P.cursos.indexOf(b.curso) || s(a) - s(b) || a.componente.localeCompare(b.componente, 'pt-BR'); });
+}
+function contagem(l) { return SITUACAO.map(function (_, i) { return l.filter(function (o) { return situacao(o) === i; }).length; }); }
+function abaPareceres() {
+  if (!P.podeIndicar) return [h('section', { class: 'parte' }, [h('h2', { text: 'Falta atualizar o servidor' }), h('p', { style: 'margin:8px 0 0', text: 'O parecer pelo site começa a funcionar quando a Gerência de Ensino publicar a versão nova do servidor.' })])];
+  var aviso = novoRecado(), gs = gruposDePareceres(), l = gs.reduce(function (s, g) { return s.concat(g.itens); }, []), n = contagem(l), conhecidos = {}, blocos = [], curso = '', fase = null;
+  aviso.id = 'p-aviso'; P.pedidos.concat(P.recursos).forEach(function (o) { if (o.parecer && o.parecer.email) conhecidos[o.parecer.email] = o.parecer.professor; });
+  /** Refaz a lista com o que o servidor tem agora e mostra o recado. */
+  var refaz = function (classe, textos) { return chamar('painel').then(function (r) { P = r; pintar(); var a = document.getElementById('p-aviso'); recado(a, classe, textos); a.scrollIntoView({ block: 'center' }); }); };
+  var enviados = function (r, nada) { return r.falhas.length ? refaz('ruim', ['O e-mail não saiu para: ' + r.falhas.join(', ') + '. Toque em "Lembrar" mais tarde: o site tenta de novo.']) : refaz('bom', r.enviados ? 'Pronto: ' + plural(r.enviados, 'professor recebeu', 'professores receberam') + ' o link por e-mail.' : nada); };
+  var confirmar = function (ids) { return chamar('confirmarPareceres', { ids: ids }).then(function (r) { return refaz('bom', plural(r.confirmados, 'parecer confirmado', 'pareceres confirmados') + '.'); }); };
+  gs.forEach(function (g, i) {
+    if (g.recurso !== fase) { fase = g.recurso; curso = ''; if (P.recursos.length) blocos.push(h('h2', { class: 'curso', text: fase ? 'Recursos' : 'Pedidos' })); }
+    if (P.cursos.length > 1 && g.curso !== curso) { curso = g.curso; blocos.push(h('h3', { class: 'curso', text: curso })); }
+    blocos.push(blocoDoGrupo(g, i, conhecidos, confirmar, refaz));
+  });
+  var salvar = botao('Salvar e enviar os links', '', function () {
+    var x = gs.filter(function (g) { return g.ler; }).map(function (g) { g.falha.hidden = true; return g.ler(); }).filter(function (v) { return v.nome || v.email; });
+    if (!x.length) throw new Error('Escreva o nome e o e-mail de pelo menos um professor.');
+    return chamar('indicarProfessores', { indicacoes: x }, 120).then(function (r) { return enviados(r, 'Salvo. Nenhum e-mail novo precisou sair.'); }, function (e) {
+      gs.forEach(function (g) { var m = (e.erros || {})[g.itens[0].id]; if (m && g.falha) { g.falha.textContent = m; g.falha.hidden = false; } }); throw e;
+    });
+  }, aviso);
+  var podem = l.filter(function (o) { return situacao(o) === 1; }).map(function (o) { return o.id; }), pode = P.podeIndicar.pedidos;
+  return [h('section', { class: 'parte' }, [h('h2', { text: 'Pareceres dos professores' }), h('p', { style: 'margin:8px 0 0', text: 'Escreva o nome e o e-mail institucional do professor de cada componente e salve. O site manda o link para ele, que lê os documentos e responde. Depois, confirme: só o que está confirmado entra no resultado.' }),
+    pode ? null : h('p', { class: 'alerta', text: 'A indicação começa depois do fim do prazo: ' + dataHora(CFG.requerimentoFim) + '.' }), pode && P.recursos.length && !P.podeIndicar.recursos ? h('p', { class: 'alerta', text: 'O professor dos recursos pode ser indicado depois de ' + dataHora(CFG.recursoFim) + '.' }) : null,
+    P.cursos.length > 1 ? h('div', { class: 'filtros', style: 'margin-top:14px' }, [lista('p-curso', 'Curso', [['', 'Todos os cursos']].concat(P.cursos.map(function (c) { return [c, c]; })), FILTRO.curso, function (v) { FILTRO.curso = v; pintar(); })]) : null,
+    l.length ? h('ul', { class: 'placar' }, SITUACAO.map(function (s, i) { return h('li', { class: i === 1 && n[1] || i === 0 && n[0] && pode ? 'pede' : null }, [h('b', { text: String(n[i]) }), h('span', { text: s[0] })]); })) : h('p', { class: 'conta', text: 'Nenhum pedido ainda.' }),
+    h('div', { class: 'baixar' }, [podem.length ? botao(podem.length === 1 ? 'Confirmar a resposta' : 'Confirmar as ' + podem.length + ' respostas', '', function () { if (confirm('Confirmar ' + plural(podem.length, 'parecer', 'pareceres') + '? Leia as respostas antes: elas vão para o resultado.')) return confirmar(podem); }, aviso) : null,
+      n[2] ? botao('Lembrar quem falta', 'sec', function () { return chamar('lembrarProfessores', { curso: FILTRO.curso }, 120).then(function (r) { return enviados(r, 'Ninguém para lembrar.'); }); }, aviso) : null,
+      !P.gestor && l.some(function (o) { return o.parecer && o.parecer.respondido; }) ? botao('Baixar os pareceres (PDF)', 'sec', function () { return baixarPareceres(aviso); }, aviso) : null])])]
+    .concat(blocos, h('datalist', { id: 'p-emails' }, Object.keys(conhecidos).map(function (e) { return h('option', { value: e, text: conhecidos[e] }); })), h('section', { id: 'p-barra', class: 'parte fixo' + (gs.some(function (g) { return g.ler; }) ? '' : ' so-recado') }, [h('div', { class: 'baixar' }, [salvar]), aviso]));
+}
+function blocoDoGrupo(g, i, conhecidos, confirmar, refaz) {
+  var pode = P.podeIndicar[g.recurso ? 'recursos' : 'pedidos'], abertos = g.itens.filter(function (o) { return !(o.parecer && o.parecer.respondido); }), caixa = h('div');
+  /** Os campos do professor. Cada grupo aberto ganha g.ler, que o botão de salvar usa. */
+  function campos(nome, email, foco) {
+    var campo = function (k, rotulo, valor, tipo) { var x = h('input', { id: 'p-' + k + i, type: tipo, value: valor, autocomplete: 'off', list: tipo === 'email' ? 'p-emails' : null }); return { x: x, el: h('div', { class: 'campo' }, [h('label', { 'for': x.id, text: rotulo }), x]) }; }, a = campo('nome', 'Professor(a)', nome, 'text'), b = campo('email', 'E-mail institucional', email, 'email');
+    b.x.onchange = function () { var n = conhecidos[limpa(b.x.value).toLowerCase()]; if (n && !limpa(a.x.value)) a.x.value = n; };
+    g.falha = h('p', { class: 'falha', hidden: true, role: 'alert' }); g.ler = function () { return { ids: abertos.map(function (o) { return o.id; }), nome: a.x.value, email: b.x.value }; };
+    caixa.innerHTML = ''; caixa.appendChild(h('div', { class: 'dupla' }, [a.el, b.el])); if (g.sugestao) caixa.appendChild(h('p', { class: 'sub', text: 'Já preenchido com quem deu o primeiro parecer. Pode trocar.' })); caixa.appendChild(g.falha);
+    if (foco) a.x.focus();
+  }
+  if (!g.email) { if (pode) campos(g.sugestao ? g.sugestao.professor : '', g.sugestao ? g.sugestao.email : ''); }
+  else {
+    var quando = (abertos[0] || {}).parecer;
+    caixa.appendChild(h('p', { class: 'prof' }, [h('b', { text: g.nome }), ' ' + g.email + '.' + (quando ? quando.enviado ? ' Link enviado em ' + quando.enviado + '. ' : ' O link ainda não saiu. ' : ' '), quando ? h('button', { type: 'button', class: 'btn link', text: 'Trocar o professor', onclick: function () { campos('', '', true); document.getElementById('p-barra').classList.remove('so-recado'); } }) : null]));
+  }
+  return h('section', { class: 'parte parecer', 'data-grupo': i }, [h('h3', { text: g.componente }), h('p', { class: 'sub', text: (g.recurso ? 'Recurso, ' : '') + TIPOS[g.tipo] }), caixa, h('ul', { class: 'itens' }, g.itens.map(function (o) {
+    var x = o.parecer || {}, s = situacao(o), aviso = novoRecado();
+    return h('li', { 'data-id': o.id }, [h('span', { class: 'selo ' + SITUACAO[s][1], text: SITUACAO[s][0] }), h('span', { class: 'oque' }, [h('b', { text: o.nome }), h('span', { text: 'Matrícula ' + o.matricula + (x.respondido ? '. Respondido em ' + x.respondido : '') + (x.confirmado ? '. Confirmado por ' + x.por + ', em ' + x.confirmado : '') }),
+      x.respondido ? h('span', { class: 'resposta' }, [h('b', { class: x.resultado === 'Deferido' ? 'sim' : 'nao', text: x.resultado + (x.nota ? ', nota ' + x.nota : '') }), x.observacao ? h('span', { text: x.observacao }) : null]) : null]),
+      s === 1 ? botao('Confirmar', 'sec', function () { return confirmar([o.id]); }, aviso) : null,
+      P.gestor && x.respondido ? botao('Reabrir', 'link', function () { var m = prompt('O parecer volta para ' + x.professor + ' responder de novo. Escreva o motivo, que vai no e-mail:'); if (m === null) return; return chamar('reabrirParecer', { id: o.id, motivo: m }).then(function (r) { return refaz(r.enviado ? 'bom' : 'ruim', r.enviado ? 'Parecer reaberto. O professor recebeu o link de novo.' : 'Parecer reaberto, mas o e-mail não saiu. Toque em "Lembrar quem falta" mais tarde.'); }); }, aviso) : null, aviso]);
+  }))]);
 }
 
 /* ---------- estudantes (só a Gerência) ---------- */
@@ -252,7 +295,7 @@ function abaCoordenacoes() {
       linhas.forEach(function (l) { var m = (e.erros || {})[l.curso]; if (m) { l.falha.textContent = m; l.falha.hidden = false; } }); throw e;
     });
   }, aviso);
-  return [h('section', { class: 'parte' }, [h('h2', { text: 'Quem coordena cada curso' }), h('p', { style: 'margin:8px 0 0', text: 'A pessoa entra em ' + location.href.split('#')[0] + ' com a matrícula e vê só os pedidos do seu curso. Ao salvar alguém novo, o site cria uma senha provisória e manda por e-mail. No dia seguinte ao fim do prazo, o mesmo e-mail recebe a lista de pedidos. Pode pôr mais de um e-mail, separados por vírgula.' })])]
+  return [h('section', { class: 'parte' }, [h('h2', { text: 'Quem coordena cada curso' }), h('p', { style: 'margin:8px 0 0', text: 'A pessoa entra em ' + location.href.split('#')[0] + ' com a matrícula e vê só os pedidos do seu curso. Ao salvar alguém novo, o site cria uma senha provisória e manda por e-mail. No dia seguinte ao fim do prazo, o mesmo e-mail recebe a lista de pedidos e o aviso para indicar os professores. Pode pôr mais de um e-mail, separados por vírgula.' })])]
     .concat(linhas.map(function (l) { return l.el; }), h('section', { class: 'parte fixo' }, [h('div', { class: 'baixar' }, [salvar]), aviso]));
 }
 

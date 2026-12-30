@@ -134,5 +134,22 @@ function errosRecurso(d) {
   errosDocumentos(e, d, []);
   return e;
 }
+/** O professor é indicado com o e-mail institucional: é ele que prova quem respondeu. x = {nome, email} */
+function erroDoProfessor(x) {
+  if (!/^\S{2,} .*\S/.test(limpa(x.nome))) return 'Escreva o nome e o sobrenome do professor.';
+  return /^[a-z0-9._%+-]+@([a-z0-9-]+\.)*ifto\.edu\.br$/.test(limpa(x.email).toLowerCase()) ? '' : 'Use o e-mail institucional do professor, que termina com @ifto.edu.br.';
+}
+/** d = {resultado: 'Deferido' ou 'Indeferido', nota, observacao}. exame = é um pedido de exame (recurso não tem nota). */
+function errosParecer(d, exame) {
+  var e = {}, ob = limpa(d.observacao), n = exame ? limpa(d.nota).replace(',', '.') : '', sim = d.resultado === 'Deferido';
+  if (!sim && d.resultado !== 'Indeferido') e.resultado = 'Escolha Deferido ou Indeferido.';
+  if (n && (!/^\d{1,2}(\.\d{1,2})?$/.test(n) || Number(n) > 10)) e.nota = 'Escreva a nota de 0 a 10. Exemplo: 7,5';
+  else if (exame && sim && !n) e.nota = 'Escreva a nota do exame.';
+  else if (n && sim && Number(n) < 6) e.nota = 'Com nota abaixo de 6,0, o resultado é Indeferido.';
+  else if (n && d.resultado === 'Indeferido' && Number(n) >= 6) e.nota = 'Com nota 6,0 ou mais, o resultado é Deferido.';
+  if (d.resultado === 'Indeferido' && !n && ob.length < 5) e.observacao = 'Escreva o motivo. Ele sai no resultado.';
+  else if (ob.length > 600) e.observacao = 'O texto pode ter até 600 letras.';
+  return e;
+}
 // REGRAS-FIM
-if (typeof module !== 'undefined' && typeof SpreadsheetApp === 'undefined') module.exports = { limpa: limpa, normMatricula: normMatricula, CONFIRMACOES: CONFIRMACOES, LIMITE: LIMITE, errosRequerimento: errosRequerimento, errosRecurso: errosRecurso, dataMs: dataMs, janela: janela, emTeste: emTeste, janelaDe: janelaDe, DATAS: DATAS, errosDatas: errosDatas, cpfValido: cpfValido, componenteVedado: componenteVedado, soDigitos: soDigitos, TIPOS: TIPOS, DOCS: DOCS };
+if (typeof module !== 'undefined' && typeof SpreadsheetApp === 'undefined') module.exports = { limpa: limpa, normMatricula: normMatricula, CONFIRMACOES: CONFIRMACOES, LIMITE: LIMITE, errosRequerimento: errosRequerimento, errosRecurso: errosRecurso, dataMs: dataMs, janela: janela, emTeste: emTeste, janelaDe: janelaDe, DATAS: DATAS, errosDatas: errosDatas, erroDoProfessor: erroDoProfessor, errosParecer: errosParecer, cpfValido: cpfValido, componenteVedado: componenteVedado, soDigitos: soDigitos, TIPOS: TIPOS, DOCS: DOCS };

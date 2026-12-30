@@ -18,6 +18,14 @@ function folhaDoRecurso(d, c, quando) {
     ['Estudante', [['Nome completo', limpa(d.nome)], ['Curso', d.curso], ['Endereço de e-mail', limpa(d.email)]]],
     ['Recurso', [['Tipo de pedido', TIPOS[d.tipo]], ['Componente curricular', limpa(d.componente)], ['Requerimento enviado em', d.enviado], ['Fundamentação', d.fundamentacao]]]] };
 }
+/** O comprovante dos pareceres. l = pedidos e recursos já respondidos (com recurso: sim ou não), na ordem em que saem. */
+function folhaDosPareceres(l, c, quando) {
+  return { titulo: 'PARECERES DOS PROFESSORES', rotulo: 'Pareceres', protocolo: String(l.length), quando: quando, verbo: 'Gerado em ', pe: 'Pareceres dos professores', edital: textoDoEdital(c), partes: l.map(function (o, i) {
+    var x = o.parecer;
+    return [(i + 1) + '. ' + o.nome.slice(0, 70), [['Matrícula e curso', o.matricula + ', ' + o.curso], [o.recurso ? 'Recurso' : 'Pedido', TIPOS[o.tipo] + ': ' + o.componente], ['Resultado', x.resultado + (x.nota ? ', nota ' + x.nota : '')], ['Observação', x.observacao],
+      ['Professor(a)', x.professor + ' (' + x.email + '), em ' + x.respondido], ['Coordenação', x.confirmado ? 'Confirmado por ' + x.por + ', em ' + x.confirmado : 'Ainda não confirmou']]];
+  }) };
+}
 function textoDoEdital(c) { return c.edital || 'Edital de Aproveitamento de Estudos e Exame de Proficiência, semestre ' + c.semestre; }
 
 /**
@@ -97,8 +105,8 @@ function desenharFolha(P, doc, F, img, folha, itens, ocupa, ensaio) {
   y -= 48; ORGAO.forEach(function (t) { centro(t, 8, F.n, cinza); y -= 11; });
   y -= 14; centro(folha.titulo, 13.5, F.b); y -= 16; centro(folha.edital, 9.5, F.n, cinza); y -= 18;
   if (pg) pg.drawRectangle({ x: M, y: y - 26, width: L - 2 * M, height: 34, borderColor: verde, borderWidth: 1.2 });
-  escreve('Protocolo (matrícula)', M + 10, y - 13, 9.5, F.n, cinza); escreve(limpo(folha.protocolo), M + 112, y - 15, 15, F.b, verde);
-  var q = limpo('Enviado em ' + folha.quando); escreve(q, L - M - 10 - F.n.widthOfTextAtSize(q, 10.5), y - 13, 10.5, F.n); y -= 40;
+  escreve(folha.rotulo || 'Protocolo (matrícula)', M + 10, y - 13, 9.5, F.n, cinza); escreve(limpo(folha.protocolo), M + 112, y - 15, 15, F.b, verde);
+  var q = limpo((folha.verbo || 'Enviado em ') + folha.quando); escreve(q, L - M - 10 - F.n.widthOfTextAtSize(q, 10.5), y - 13, 10.5, F.n); y -= 40;
   folha.partes.forEach(function (p) { titulo(p[0]); p[1].forEach(function (x) { par(x[0], x[1]); }); });
   if (itens.length) {
     titulo('Documentos deste arquivo'); var n = ocupa;
@@ -107,7 +115,7 @@ function desenharFolha(P, doc, F, img, folha, itens, ocupa, ensaio) {
       n += it.quantas; par(it.rotulo, it.nome + (it.quantas ? ' (' + onde + ')' : '\n' + onde));
     });
   }
-  pgs.forEach(function (p, i) { if (p) { var t = limpo('Folha ' + (i + 1) + ' de ' + pgs.length + '. Matrícula ' + folha.protocolo + '. Contém dados pessoais: no SEI, use acesso restrito.'); p.drawText(t, { x: (L - F.n.widthOfTextAtSize(t, 8)) / 2, y: 34, size: 8, font: F.n, color: cinza }); } });
+  pgs.forEach(function (p, i) { if (p) { var t = limpo('Folha ' + (i + 1) + ' de ' + pgs.length + '. ' + (folha.pe || 'Matrícula ' + folha.protocolo) + '. Contém dados pessoais: no SEI, use acesso restrito.'); p.drawText(t, { x: (L - F.n.widthOfTextAtSize(t, 8)) / 2, y: 34, size: 8, font: F.n, color: cinza }); } });
   return pgs.length;
 }
-if (typeof module !== 'undefined') module.exports = { montarProcesso: montarProcesso, juntarPdfs: juntarPdfs, textoDoEdital: textoDoEdital, folhaDoRequerimento: folhaDoRequerimento, folhaDoRecurso: folhaDoRecurso };
+if (typeof module !== 'undefined') module.exports = { montarProcesso: montarProcesso, juntarPdfs: juntarPdfs, textoDoEdital: textoDoEdital, folhaDoRequerimento: folhaDoRequerimento, folhaDoRecurso: folhaDoRecurso, folhaDosPareceres: folhaDosPareceres };
