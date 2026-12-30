@@ -1,5 +1,5 @@
 // Funções usadas por todas as páginas.
-var CFG = null, DIF = 0;       // DIF: relógio do servidor menos o do aparelho
+var CFG = null, DIF = 0, ESPERA = null;       // DIF: relógio do servidor menos o do aparelho; ESPERA: página fechada esperando a hora de abrir
 
 /** Cria um elemento: h('div', {class:'x', text:'oi', onclick: f}, [filhos]) */
 function h(tag, attrs, filhos) {
@@ -32,6 +32,18 @@ function api(acao, dados, segundos) {
     .then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); e.rede = true; throw e; });
 }
 
+/** A faixa amarela do modo de teste, só enquanto ele vale. */
+function faixa() {
+  var f = document.querySelector('.faixa-teste'), v = emTeste(CFG, agora());
+  if (f && !v) f.remove();
+  if (v && !f) document.querySelector('main').before(h('p', { class: 'faixa-teste', text: 'Site em teste. O que for enviado agora não vale como pedido.' }));
+}
+/** As datas do servidor (a Gerência pode mudá-las em gestor.html) valem mais do que as do config.json. Diz se algo mudou. */
+function usarDatas(r) {
+  var antes = JSON.stringify(CFG);
+  Object.assign(CFG, r.datas || {}); if (r.teste === false) CFG.teste = false;
+  return JSON.stringify(CFG) !== antes;
+}
 /** Lê o config.json, monta topo e rodapé e chama desenhar(). */
 function iniciar(desenhar, inicio) {
   mostrar(h('div', { class: 'carrega', text: 'Carregando…' }));
@@ -39,10 +51,11 @@ function iniciar(desenhar, inicio) {
     CFG = c;
     document.body.insertBefore(h('header', { class: 'topo' }, [h('a', { href: './' }, [h('b', { text: inicio ? 'IFTO Campus Gurupi' : 'Aproveitamento de Estudos e Exame de Proficiência' }), h('span', { text: inicio ? 'Gerência de Ensino' : 'IFTO Campus Gurupi, ' + semestreTexto() })])]), document.body.firstChild);
     document.body.appendChild(h('footer', {}, ['Dúvidas: ', h('a', { href: 'mailto:' + c.contato, text: c.contato })]));
-    var pronto = false, abre = function () { if (pronto) return; pronto = true; if (emTeste(CFG, agora())) document.querySelector('main').before(h('p', { class: 'faixa-teste', text: 'Site em teste. O que for enviado agora não vale como pedido.' })); desenhar(); };
-    // o relógio que vale é o do servidor; sem resposta em 3 segundos, vale o do aparelho (o servidor confere de novo no envio)
+    var pronto = false, mexeu = false, desenha = function () { pronto = true; clearInterval(ESPERA); faixa(); desenhar(); }, abre = function () { if (!pronto) desenha(); };
+    ['input', 'click'].forEach(function (x) { document.addEventListener(x, function () { mexeu = true; }, { once: true }); });
+    // o relógio e as datas que valem são os do servidor; sem resposta em 3 segundos, a página abre com o que tem (o servidor confere de novo no envio)
     setTimeout(abre, 3000);
-    api('hora').then(function (r) { if (r.agora) DIF = r.agora - Date.now(); abre(); }, abre);
+    api('hora').then(function (r) { if (r.agora) DIF = r.agora - Date.now(); var mudou = usarDatas(r); if (!pronto || (mudou && !mexeu)) desenha(); }, abre);
   }).catch(function () {
     mostrar(h('div', { class: 'fechado' }, [h('h2', { text: 'A página não carregou' }), h('p', { text: 'Verifique a internet e tente de novo.' }), h('button', { class: 'btn', text: 'Tentar de novo', onclick: function () { location.reload(); } })]));
   });
@@ -57,5 +70,6 @@ function telaFechada(nome, ini, fim, abrir) {
     h('p', { text: 'Os resultados saem no portal do Campus Gurupi.' }),
     h('div', { class: 'acoes' }, [h('a', { class: 'btn', href: './', text: 'Ver o cronograma' }), h('a', { class: 'btn sec', href: CFG.portal, text: 'Ir para o portal' })])
   ]));
-  if (j === 'antes') { var t = setInterval(function () { if (janela(CFG[ini], CFG[fim], agora()) === 'aberta') { clearInterval(t); abrir(); } }, 5000); }
+  clearInterval(ESPERA);
+  if (j === 'antes') ESPERA = setInterval(function () { if (janela(CFG[ini], CFG[fim], agora()) === 'aberta') { clearInterval(ESPERA); abrir(); } }, 5000);
 }

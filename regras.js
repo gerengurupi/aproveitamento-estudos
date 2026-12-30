@@ -38,6 +38,21 @@ function emTeste(c, agora) { return c.teste === true && agora < dataMs(c.requeri
 /** nome = 'requerimento' ou 'recurso' -> 'antes', 'aberta' ou 'encerrada' */
 function janelaDe(c, nome, agora) { return emTeste(c, agora) ? 'aberta' : janela(c[nome + 'Inicio'], c[nome + 'Fim'], agora); }
 
+/** O cronograma, na ordem. Requerimento e recurso têm hora; as outras datas valem o dia inteiro. */
+var DATAS = { publicacao: 'Publicação do edital', requerimentoInicio: 'Abertura das inscrições', requerimentoFim: 'Fim das inscrições', examesInicio: 'Primeiro dia dos exames', examesFim: 'Último dia dos exames', resultadoPreliminar: 'Resultado preliminar',
+  recursoInicio: 'Abertura do recurso', recursoFim: 'Fim do recurso', decisaoRecursos: 'Decisão dos recursos', resultadoFinal: 'Resultado final' };
+function errosDatas(d) {
+  var e = {}, antes = '', dia = function (k) { return dataMs(limpa(d[k]).slice(0, 10)); };
+  Object.keys(DATAS).forEach(function (k) {
+    var v = limpa(d[k]), comHora = /^re(querimento|curso)(Inicio|Fim)$/.test(k);
+    if (dataMs(v) === null || !/^.{6}20/.test(v) || comHora !== v.length > 10) { e[k] = comHora ? 'Escolha a data e a hora.' : 'Escolha a data.'; return; }
+    if (antes && dia(k) < dia(antes)) e[k] = 'Esta data ficou antes de "' + DATAS[antes] + '" (' + limpa(d[antes]).slice(0, 10) + ').';
+    antes = k;
+  });
+  ['requerimento', 'recurso'].forEach(function (q) { var a = q + 'Inicio', b = q + 'Fim'; if (!e[a] && !e[b] && dataMs(d[b]) <= dataMs(d[a])) e[b] = 'O fim precisa ser depois da abertura.'; });
+  return e;
+}
+
 /** O edital não aceita TCC, estágio nem atividades complementares, em nenhum dos dois pedidos. */
 function componenteVedado(nome) { return /\btcc|trabalhos? de conclus|\bestagios?\b|atividades? complementar/.test(semAcento(nome)); }
 
@@ -120,4 +135,4 @@ function errosRecurso(d) {
   return e;
 }
 // REGRAS-FIM
-if (typeof module !== 'undefined' && typeof SpreadsheetApp === 'undefined') module.exports = { limpa: limpa, normMatricula: normMatricula, CONFIRMACOES: CONFIRMACOES, LIMITE: LIMITE, errosRequerimento: errosRequerimento, errosRecurso: errosRecurso, dataMs: dataMs, janela: janela, emTeste: emTeste, janelaDe: janelaDe, cpfValido: cpfValido, componenteVedado: componenteVedado, soDigitos: soDigitos, TIPOS: TIPOS, DOCS: DOCS };
+if (typeof module !== 'undefined' && typeof SpreadsheetApp === 'undefined') module.exports = { limpa: limpa, normMatricula: normMatricula, CONFIRMACOES: CONFIRMACOES, LIMITE: LIMITE, errosRequerimento: errosRequerimento, errosRecurso: errosRecurso, dataMs: dataMs, janela: janela, emTeste: emTeste, janelaDe: janelaDe, DATAS: DATAS, errosDatas: errosDatas, cpfValido: cpfValido, componenteVedado: componenteVedado, soDigitos: soDigitos, TIPOS: TIPOS, DOCS: DOCS };

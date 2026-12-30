@@ -1,13 +1,13 @@
-// Os arquivos Word (.docx): o quadro do curso, onde os professores marcam Deferido ou Indeferido, e a ficha de um estudante.
+// Os arquivos Word (.docx): o resultado de todos os cursos, no formato do publicado em 2026/2, e a ficha de um estudante.
 // Feitos para copiar e colar no SEI: Times New Roman 12 e tabelas simples. O .docx é um zip de XML, montado com lib/jszip.min.js.
 // Funciona no navegador e no Node (testes e pasta de exemplos).
 
 var TIPO_WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 function xmlWord(s) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function trecho(t, negrito, tam) {
+function trecho(t, negrito, tam, italico) {
   return String(t == null ? '' : t).split('\n').map(function (l, i) {
-    return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' + (negrito ? '<w:b/>' : '') + '<w:sz w:val="' + (tam || 24) + '"/></w:rPr>' + (i ? '<w:br/>' : '') + '<w:t xml:space="preserve">' + xmlWord(l) + '</w:t></w:r>';
+    return '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' + (negrito ? '<w:b/>' : '') + (italico ? '<w:i/>' : '') + '<w:sz w:val="' + (tam || 24) + '"/></w:rPr>' + (i ? '<w:br/>' : '') + '<w:t xml:space="preserve">' + xmlWord(l) + '</w:t></w:r>';
   }).join('');
 }
 /** o = {alinhar, antes, depois, fundo, junto: não separar do próximo parágrafo} */
@@ -15,10 +15,10 @@ function paragrafo(conteudo, o) {
   o = o || {};
   return '<w:p><w:pPr>' + (o.junto ? '<w:keepNext/>' : '') + (o.fundo ? '<w:shd w:val="clear" w:color="auto" w:fill="E6E6E6"/>' : '') + '<w:spacing w:before="' + (o.antes || 0) + '" w:after="' + (o.depois === undefined ? 120 : o.depois) + '"/><w:jc w:val="' + (o.alinhar || 'left') + '"/></w:pPr>' + conteudo + '</w:p>';
 }
-/** L = larguras das colunas (somam 9600, a largura útil da folha). linhas = [[{ t: texto, negrito, fundo }]]. cabecalho = true repete a primeira linha em cada página. */
+/** L = larguras das colunas (somam 9600, a largura útil da folha). linhas = [[{ t: texto, negrito, fundo, meio: centrado na altura, junta: 'inicio' ou 'segue' (células unidas para baixo) }]]. cabecalho = true repete a primeira linha em cada página. */
 function grade(L, linhas, tam, cabecalho) {
   var borda = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (l) { return '<w:' + l + ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>'; }).join(''), lado = tam ? 60 : 100;
-  var celula = function (c, i) { return '<w:tc><w:tcPr><w:tcW w:w="' + L[i] + '" w:type="dxa"/>' + (c.fundo ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : '') + '</w:tcPr>' + paragrafo(trecho(c.t, c.negrito, tam), { depois: 0 }) + '</w:tc>'; };
+  var celula = function (c, i) { return '<w:tc><w:tcPr><w:tcW w:w="' + L[i] + '" w:type="dxa"/>' + (c.junta ? '<w:vMerge' + (c.junta === 'inicio' ? ' w:val="restart"' : '') + '/>' : '') + (c.fundo ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : '') + (c.meio ? '<w:vAlign w:val="center"/>' : '') + '</w:tcPr>' + paragrafo(trecho(c.t, c.negrito, tam), { depois: 0 }) + '</w:tc>'; };
   return '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>' + borda + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="' + lado + '" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="' + lado + '" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' + L.map(function (x) { return '<w:gridCol w:w="' + x + '"/>'; }).join('') + '</w:tblGrid>' +
     linhas.map(function (l, i) { return '<w:tr><w:trPr><w:cantSplit/>' + (cabecalho && !i ? '<w:tblHeader/>' : '') + '</w:trPr>' + l.map(celula).join('') + '</w:tr>'; }).join('') + '</w:tbl>';
 }
@@ -63,35 +63,46 @@ function fichaDocx(JSZip, e, c) {
   return docxDe(JSZip, corpo);
 }
 
-/** Dentro da célula: um pedido de aproveitamento visto pelo professor. */
-function oQueCursou(p) {
-  var total = /\((\d+%)\)$/.exec(cargaHoraria(p));
-  return p.disciplinas.map(function (d) { return d.nome + ' (' + d.ch + ' h, nota ' + d.nota + ')'; }).concat([p.instituicao, total ? 'Carga horária: ' + total[1] : '']).filter(Boolean).join('\n');
+// como no resultado final do Edital 32/2026: o exame vem antes do aproveitamento
+var SOLICITACAO = { proficiencia: 'Exame de Proficiência', aproveitamento: 'Aproveitamento de Componente Curricular' };
+/** 'Bacharelado em X' -> 'Curso de Bacharelado em X'; 'Tecnólogo em X' -> 'Curso Tecnológico em X'; 'Técnico em X' -> 'Curso Técnico em X' */
+function tituloDoCurso(c) { return 'Curso ' + (/^T[eé]c/.test(c) ? c.replace(/^Tecnólogo/, 'Tecnológico') : 'de ' + c); }
+/** Um número de ordem por estudante e tipo de pedido, uma linha por disciplina. Resultado e Observação em branco, para preencher no SEI. */
+function tabelaDoCurso(es, k) {
+  var ordem = 0, linhas = [['Ordem', 'Nome', 'Solicitação', 'Disciplina', 'Resultado', 'Observação'].map(function (t) { return { t: t, negrito: true }; })];
+  es.forEach(function (e) {
+    Object.keys(SOLICITACAO).forEach(function (tipo) {
+      e[k].filter(function (o) { return o.tipo === tipo; }).forEach(function (o, i, todos) {
+        if (!i) ordem++;
+        var unida = function (x, negrito) { return { t: i ? '' : x, negrito: negrito, meio: true, junta: todos.length < 2 ? '' : i ? 'segue' : 'inicio' }; };
+        linhas.push([unida(String(ordem)), unida(e.nome, true), unida(SOLICITACAO[tipo], true), { t: o.componente.replace(/ *\(\d+ *h\)$/i, ''), meio: true }, { t: '', negrito: true, meio: true }, { t: '', meio: true }]);
+      });
+    });
+  });
+  return grade([830, 1450, 1750, 1900, 1650, 2020], linhas, 22, true);
 }
-var SITUACAO = '(   ) Deferido\n(   ) Indeferido';
-function numero(i) { return (i < 9 ? '0' : '') + (i + 1); }
+/** 'EDITAL Nº 32/2026/REI/IFTO, DE 13 DE JULHO DE 2026'. Enquanto o config.json não tem o edital, o número sai como lacuna. */
+function tituloDoEdital(c) {
+  var d = c.publicacao.split('/'), mes = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ')[d[1] - 1];
+  return (c.edital || 'Edital nº ____/' + d[2] + '/REI/IFTO, de ' + Number(d[0]) + ' de ' + mes + ' de ' + d[2]).toUpperCase();
+}
+var RESULTADO = { pedidos: { titulo: 'Resultado Preliminar', torna: 'torna público o ' }, recursos: { titulo: 'Decisão dos Recursos', torna: 'torna pública a ' } };
 /**
- * O quadro de avaliação de um curso, para colar no SEI: uma linha por pedido, com o número do PDF do estudante.
- * es = estudantes do curso, na ordem dos PDFs. k = 'pedidos' ou 'recursos'. Devolve Promise de Uint8Array.
+ * O documento do resultado, igual ao de 2026/2 (SEI 3299921): os professores preenchem a tabela no SEI e a comissão publica o mesmo documento.
+ * cursos = na ordem do config.json (só entram os que têm k). es = todos os estudantes. k = 'pedidos' ou 'recursos'. c = o config.json. Devolve Promise de Uint8Array.
  */
-function quadroDocx(JSZip, curso, es, k, c) {
-  var texto = function (t, o) { return paragrafo(trecho(t), Object.assign({ alinhar: 'both' }, o)); }, n = 1;
-  var linhas = function (serve) { return es.reduce(function (l, e, i) { return l.concat(e[k].filter(serve).map(function (o) { return { n: numero(i), quem: e.nome + '\nMatrícula ' + e.matricula, fone: e.telefone, o: o }; })); }, []); };
-  var tabela = function (titulo, L, colunas, l, celulas) {
-    if (!l.length) return '';
-    return paragrafo(trecho((n++) + '. ' + titulo.toUpperCase(), true), { fundo: true, antes: 240, junto: true }) + grade(L, [colunas.map(function (t) { return { t: t, negrito: true, fundo: true }; })].concat(l.map(function (x) { return celulas(x).map(function (t) { return { t: t }; }); })), 20, true);
-  };
-  var doTipo = function (t) { return function (o) { return o.tipo === t; }; }, rec = k === 'recursos';
-  var corpo = paragrafo(trecho(textoDoEdital(c).toUpperCase(), true), { alinhar: 'center' }) + paragrafo(trecho(rec ? 'RECURSOS: QUADRO DE DECISÃO' : 'PEDIDOS: QUADRO DE AVALIAÇÃO', true), { alinhar: 'center' }) + paragrafo(trecho(curso, true), { alinhar: 'center', depois: 240 }) +
-    texto('O número de cada linha é o mesmo do arquivo PDF do estudante neste processo.') +
-    (rec ? texto('Marque Deferido ou Indeferido na coluna Situação e escreva o motivo na coluna Justificativa. A decisão sai em ' + c.decisaoRecursos + '.') :
-      texto('A coordenação indica o professor de cada componente. O professor confere os documentos e marca Deferido ou Indeferido na coluna Situação. Se indeferir, escreve o motivo na coluna Observação.') + texto('O resultado preliminar sai em ' + c.resultadoPreliminar + '.')) +
-    texto('Assine somente depois que todas as linhas estiverem preenchidas.');
-  corpo += rec ? tabela('Recursos', [560, 1900, 1750, 2590, 1400, 1400], ['Nº', 'Estudante', 'Componente', 'Fundamentação', 'Situação', 'Justificativa'], linhas(Boolean), function (x) { return [x.n, x.quem, x.o.componente + '\n' + TIPOS[x.o.tipo], x.o.fundamentacao, SITUACAO, '']; }) :
-    tabela(TIPOS.aproveitamento, [560, 1740, 1650, 2050, 1400, 1200, 1000], ['Nº', 'Estudante', 'Componente pedido', 'O que cursou', 'Situação', 'Observação', 'Professor'], linhas(doTipo('aproveitamento')), function (x) { return [x.n, x.quem, x.o.componente, oQueCursou(x.o), SITUACAO, '', '']; }) +
-    tabela(TIPOS.proficiencia, [560, 1990, 1700, 1050, 700, 1400, 1200, 1000], ['Nº', 'Estudante', 'Componente pedido', 'Data do exame', 'Nota', 'Situação', 'Observação', 'Professor'], linhas(doTipo('proficiencia')), function (x) { return [x.n, x.quem + (x.fone ? '\nTelefone ' + x.fone : ''), x.o.componente, '', '', SITUACAO, '', '']; });
-  if (!rec) corpo += texto('Aproveitamento: carga horária e conteúdo com pelo menos 75% de equivalência. Exame: nota mínima 6,0, aplicado de ' + c.examesInicio + ' a ' + c.examesFim + ', com horário combinado por telefone.', { antes: 200 });
-  return docxDe(JSZip, corpo);
+function resultadoDocx(JSZip, cursos, es, k, c) {
+  var R = RESULTADO[k], d = c.direcao, s = c.semestre.split('/'), n = 0, centro = function (x, o) { return paragrafo(x, Object.assign({ alinhar: 'center' }, o)); };
+  var corpo = centro(trecho(tituloDoEdital(c), true), { depois: 360 }) + centro(trecho(R.titulo.toUpperCase(), true), { depois: 360 }) +
+    paragrafo(trecho((/^Diretora/.test(d.cargo) ? 'A ' : 'O ') + d.cargo.toUpperCase() + ' DO ', true) + trecho('CAMPUS', true, 24, true) + trecho(' GURUPI, DO INSTITUTO FEDERAL DE EDUCAÇÃO, CIÊNCIA E TECNOLOGIA DO TOCANTINS', true) +
+      trecho((d.ato ? ', ' + d.ato : '') + ', no uso de suas atribuições legais e regimentais, ' + R.torna) + trecho(R.titulo + ' do Edital de Aproveitamento de Estudos e Exame de Proficiência', true) +
+      trecho(' nos cursos ofertados pelo ') + trecho('Campus', false, 24, true) + trecho(' Gurupi do Instituto Federal do Tocantins para o ') + trecho(s[1] + 'º semestre de ' + s[0], true) + trecho(':'), { alinhar: 'both', depois: 360 }) +
+    paragrafo(trecho('1. ') + trecho(R.titulo.toUpperCase(), true), { fundo: true, junto: true });
+  cursos.forEach(function (curso) {
+    var l = es.filter(function (e) { return e.curso === curso && e[k].length; }); if (!l.length) return;
+    corpo += paragrafo(trecho('1.' + (++n) + '. ') + trecho(tituloDoCurso(curso), true), { antes: n > 1 ? 240 : 0, junto: true }) + tabelaDoCurso(l, k);
+  });
+  return docxDe(JSZip, corpo + centro(trecho(d.nome.toUpperCase()), { antes: 600, depois: 0, junto: true }) + centro(trecho(d.cargo), { depois: 0 }));
 }
 
 function docxDe(JSZip, corpo) {
@@ -110,4 +121,4 @@ function porEstudante(pedidos, recursos) {
   return Object.keys(r).map(function (k) { return r[k]; }).sort(function (a, b) { return a.curso.localeCompare(b.curso, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'); });
 }
 function nomeDoArquivo(t) { return limpa(String(t).replace(/[\\\/:*?"<>|#%]+/g, ' ')).slice(0, 120); }
-if (typeof module !== 'undefined') module.exports = { fichaDocx: fichaDocx, quadroDocx: quadroDocx, numero: numero, porEstudante: porEstudante, cargaHoraria: cargaHoraria, nomeDoArquivo: nomeDoArquivo };
+if (typeof module !== 'undefined') module.exports = { fichaDocx: fichaDocx, resultadoDocx: resultadoDocx, tituloDoEdital: tituloDoEdital, tituloDoCurso: tituloDoCurso, porEstudante: porEstudante, cargaHoraria: cargaHoraria, nomeDoArquivo: nomeDoArquivo };

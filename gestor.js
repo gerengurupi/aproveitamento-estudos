@@ -1,4 +1,4 @@
-// Área da Gerência e das coordenações: pedidos, planilha, PDF e Word de cada estudante. Só para a Gerência: processo do SEI de cada curso, estudantes e coordenações.
+// Área da Gerência e das coordenações: pedidos, planilha, PDF e Word de cada estudante. Só para a Gerência: resultado em Word e PDFs para o SEI, estudantes, coordenações e datas.
 var TOKEN = '', P = null, ABA = 'pedidos', FILTRO = { curso: '', tipo: '', busca: '' };
 try { TOKEN = sessionStorage.getItem('ae_area') || ''; } catch (e) { /* sem espaço: pede a senha de novo */ }
 
@@ -70,45 +70,65 @@ function sair() { lembrar(''); FILTRO = { curso: '', tipo: '', busca: '' }; ABA 
 function carregar() {
   if (!TOKEN) { telaEntrada(); return Promise.resolve(); }
   mostrar(h('div', { class: 'carrega', text: 'Carregando os pedidos…' }));
-  return chamar('painel').then(function (r) { if (r.trocar) return telaNovaSenha(r.nome); P = r; if (!r.gestor) ABA = 'pedidos'; pintar(); }, function (e) {
+  return chamar('painel').then(function (r) { if (r.trocar) return telaNovaSenha(r.nome); P = r; usarDatas(r); faixa(); if (!r.gestor) ABA = 'pedidos'; pintar(); }, function (e) {
     if (TOKEN) mostrar(h('div', { class: 'fechado' }, [h('h2', { text: 'Os pedidos não carregaram' }), h('p', { text: motivo(e) }), h('button', { class: 'btn', text: 'Tentar de novo', onclick: function () { carregar(); } })]));
   });
 }
 function pintar() {
-  var abas = P.gestor ? [['pedidos', 'Pedidos'], ['estudantes', 'Estudantes'], ['coordenacoes', 'Coordenações']] : [];
+  var abas = P.gestor ? [['pedidos', 'Pedidos'], ['estudantes', 'Estudantes'], ['coordenacoes', 'Coordenações'], ['datas', 'Datas']] : [];
   mostrar([h('div', { class: 'cabeca' }, [h('div', {}, [h('h1', { text: P.gestor ? 'Gerência de Ensino' : P.cursos.join(' e ') }), h('p', { class: 'sub', text: (P.gestor ? '' : P.nome ? P.nome + '. ' : '') + 'Atualizado em ' + P.atualizado + '.' })]),
     h('div', { class: 'cabeca-acoes' }, [h('button', { class: 'btn sec', text: 'Atualizar', onclick: function () { carregar(); } }), h('button', { class: 'btn sec', text: 'Sair', onclick: sair })])]),
     abas.length ? h('nav', { class: 'abas' }, abas.map(function (a) { return h('button', { type: 'button', 'aria-current': a[0] === ABA ? 'page' : null, text: a[1], onclick: function () { ABA = a[0]; pintar(); } }); })) : null]
-    .concat(ABA === 'estudantes' ? abaEstudantes() : ABA === 'coordenacoes' ? abaCoordenacoes() : abaPedidos()));
+    .concat(ABA === 'estudantes' ? abaEstudantes() : ABA === 'coordenacoes' ? abaCoordenacoes() : ABA === 'datas' ? abaDatas() : abaPedidos()));
 }
 
-/* ---------- processos do SEI, um por curso (só a Gerência) ---------- */
+/* ---------- pedidos de teste (só a Gerência, antes de as inscrições abrirem) ---------- */
+function blocoTestes() {
+  var aviso = novoRecado();
+  return h('section', { class: 'parte testes' }, [h('h2', { text: 'Pedidos de teste' }), h('p', { style: 'margin:8px 0 0', text: 'As inscrições abrem em ' + dataHora(CFG.requerimentoInicio) + '. O que chegou antes disso é teste: apague antes dessa data. A lista de estudantes, as coordenações e as senhas continuam.' }),
+    h('div', { class: 'baixar' }, [botao('Apagar os pedidos de teste', '', function () {
+      if (!confirm('Apagar todos os pedidos e recursos de teste? Os documentos vão para a lixeira do Drive.')) return;
+      return chamar('apagarTestes', {}, 120).then(carregar).then(function () { var r = novoRecado(); recado(r, 'bom', 'Pedidos de teste apagados.'); document.querySelector('.abas').after(r); });
+    }, aviso)]), aviso]);
+}
+
+/* ---------- o que vai para o SEI (só a Gerência) ---------- */
 function buscarArquivos(id) {
   var pedir = function (vez) { return chamar('arquivos', { id: id }, 180).catch(function (e) { if (!e.rede || vez > 2) throw e; return new Promise(function (ok) { setTimeout(ok, 1500 * vez); }).then(function () { return pedir(vez + 1); }); }); };
   return pedir(1).then(function (r) { return r.arquivos.map(function (a) { return { nome: a.nome, bytes: bytesDe(a.base64) }; }); });
 }
 function pegarPdfLib() { return lib('pdf-lib.min.js', 'PDFLib'); }
 function mega(n) { return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
-/** k = 'pedidos' ou 'recursos'. Busca a lista de novo antes, para não faltar quem enviou com a página aberta. */
-async function baixarProcesso(curso, k, aviso) {
+/** O Word com todos os cursos. Busca a lista de novo, para não faltar quem enviou com a página aberta. */
+async function baixarResultado(k, aviso) {
+  recado(aviso, '', 'Buscando a lista…');
+  var r = await chamar('painel');
+  baixar(await resultadoDocx(await lib('jszip.min.js', 'JSZip'), r.cursos, porEstudante(r.pedidos, r.recursos), k, CFG), RESULTADO[k].titulo + ' ' + CFG.semestre.replace('/', '.') + '.docx', TIPO_WORD);
+  recado(aviso, 'bom', 'Baixado. Abra no Word, copie tudo e cole no SEI.' + (CFG.edital ? '' : ' O número do edital está em branco: complete antes de publicar.'));
+}
+async function baixarPdfs(curso, k, aviso) {
   recado(aviso, '', 'Buscando a lista…');
   var Z = await lib('jszip.min.js', 'JSZip'), r = await chamar('painel'), es = porEstudante(r.pedidos, r.recursos).filter(function (e) { return e.curso === curso && e[k].length; });
-  var p = await montarPacote(Z, pegarPdfLib, curso, es, k, CFG, buscarArquivos, function (i, n, nome) { recado(aviso, '', 'Montando o PDF ' + i + ' de ' + n + ': ' + nome + '. Não feche esta página.'); });
+  var p = await montarPacote(pegarPdfLib, es, k, buscarArquivos, function (i, n, nome) { recado(aviso, '', 'Montando o PDF ' + i + ' de ' + n + ': ' + nome + '. Não feche esta página.'); });
   var z = new Z(); p.arquivos.forEach(function (a) { z.file(a.nome, a.bytes); });
-  baixar(await z.generateAsync({ type: 'blob' }), nomeDoArquivo((k === 'recursos' ? 'Recursos ' : 'Processo ') + CFG.semestre.replace('/', '.') + ' - ' + curso) + '.zip', 'application/zip');
-  var maior = Math.max.apply(null, p.arquivos.map(function (a) { return a.bytes.length; })), t = ['Pronto: ' + plural(es.length, 'PDF de estudante', 'PDFs de estudantes') + ' e o quadro em Word.' + (maior > 1048576 ? ' O maior PDF tem ' + mega(maior) + '.' : '')];
+  baixar(await z.generateAsync({ type: 'blob' }), nomeDoArquivo((k === 'recursos' ? 'Recursos ' : 'PDFs dos estudantes ') + CFG.semestre.replace('/', '.') + ' - ' + curso) + '.zip', 'application/zip');
+  var maior = Math.max.apply(null, p.arquivos.map(function (a) { return a.bytes.length; })), t = ['Pronto: ' + plural(es.length, 'PDF de estudante', 'PDFs de estudantes') + '.' + (maior > 1048576 ? ' O maior PDF tem ' + mega(maior) + '.' : '')];
   if (p.faltaram.length) recado(aviso, 'ruim', t.concat('Estes arquivos têm senha ou defeito e ficaram fora do PDF. Abra os originais na pasta do curso, no Drive:', p.faltaram)); else recado(aviso, 'bom', t);
 }
 function blocoProcessos() {
   var es = porEstudante(P.pedidos, P.recursos), aberto = function (ini, fim) { return janela(CFG[ini], CFG[fim], agora()) === 'aberta'; };
-  return h('section', { class: 'parte processos' }, [h('h2', { text: 'Processos do SEI, um por curso' }), h('p', { style: 'margin:8px 0 0', text: 'Cada arquivo traz um PDF por estudante, numerado, e o quadro em Word onde os professores marcam Deferido ou Indeferido.' }),
-    aberto('requerimentoInicio', 'requerimentoFim') ? h('p', { class: 'alerta', text: 'O prazo vai até ' + dataHora(CFG.requerimentoFim) + '. Monte os processos depois, para não faltar ninguém.' }) : aberto('recursoInicio', 'recursoFim') ? h('p', { class: 'alerta', text: 'O prazo do recurso vai até ' + dataHora(CFG.recursoFim) + '. Baixe os recursos depois.' }) : null,
+  var linha = function (dados, titulo, texto, botoes, aviso) { return h('li', dados, [h('span', { class: 'oque' }, [h('b', { text: titulo }), h('span', { text: texto })]), h('span', { class: 'acao' }, botoes), aviso]); };
+  var documento = function (k, titulo, texto, rotulo) { var aviso = novoRecado(); return linha({ 'data-documento': k }, titulo, texto, [botao(rotulo, '', function () { return baixarResultado(k, aviso); }, aviso)], aviso); };
+  return h('section', { class: 'parte processos' }, [h('h2', { text: 'Para levar ao SEI' }), h('p', { style: 'margin:8px 0 0', text: 'O resultado sai pronto em Word, com todos os cursos, no formato do que é publicado. Os professores preenchem no SEI e a comissão publica o mesmo documento.' }),
+    aberto('requerimentoInicio', 'requerimentoFim') ? h('p', { class: 'alerta', text: 'O prazo vai até ' + dataHora(CFG.requerimentoFim) + '. Baixe depois, para não faltar ninguém.' }) : aberto('recursoInicio', 'recursoFim') ? h('p', { class: 'alerta', text: 'O prazo do recurso vai até ' + dataHora(CFG.recursoFim) + '. Baixe os recursos depois.' }) : null,
+    h('ul', { class: 'itens' }, [documento('pedidos', 'Resultado preliminar', 'Uma tabela por curso, com Resultado e Observação em branco.', 'Baixar o resultado (Word)'), P.recursos.length ? documento('recursos', 'Decisão dos recursos', 'Só os pedidos com recurso, no mesmo formato.', 'Baixar a decisão (Word)') : null].filter(Boolean)),
+    h('h3', { text: 'PDFs dos estudantes, por curso' }),
     h('ul', { class: 'itens' }, P.cursos.map(function (c) {
       var d = es.filter(function (e) { return e.curso === c; }), aviso = novoRecado(), soma = function (k) { return d.reduce(function (s, e) { return s + e[k].length; }, 0); }, np = soma('pedidos'), nr = soma('recursos'); if (!np && !nr) return null;
-      return h('li', { 'data-curso': c }, [h('span', { class: 'oque' }, [h('b', { text: c }), h('span', { text: plural(d.length, 'estudante', 'estudantes') + ', ' + plural(np, 'pedido', 'pedidos') + (nr ? ' e ' + plural(nr, 'recurso', 'recursos') : '') })]),
-        h('span', { class: 'acao' }, [np ? botao('Baixar o processo', '', function () { return baixarProcesso(c, 'pedidos', aviso); }, aviso) : null, nr ? botao('Baixar os recursos', 'sec', function () { return baixarProcesso(c, 'recursos', aviso); }, aviso) : null]), aviso]);
+      return linha({ 'data-curso': c }, c, plural(d.length, 'estudante', 'estudantes') + ', ' + plural(np, 'pedido', 'pedidos') + (nr ? ' e ' + plural(nr, 'recurso', 'recursos') : ''),
+        [np ? botao('Baixar os PDFs', 'sec', function () { return baixarPdfs(c, 'pedidos', aviso); }, aviso) : null, nr ? botao('Baixar os recursos', 'sec', function () { return baixarPdfs(c, 'recursos', aviso); }, aviso) : null], aviso);
     }).filter(Boolean)),
-    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['Baixe o processo do curso e extraia o .zip.', 'No SEI, abra um processo para o curso, com acesso restrito: os PDFs têm CPF e dados pessoais.', 'Abra o Word "00 - Quadro para colar no SEI", copie tudo e cole em um documento do processo.', 'Inclua os PDFs como documentos externos, na ordem dos números.', 'Envie o processo à coordenação do curso. Ela indica o professor de cada componente, e cada professor marca a situação.', 'As assinaturas ficam para o fim, com o quadro todo preenchido.', 'Os recursos vão para o mesmo processo: baixe em "Baixar os recursos", que aparece quando houver algum.'].map(function (t) { return h('li', { text: t }); }))])]);
+    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['Baixe o resultado preliminar em Word e os PDFs de cada curso. Os PDFs vêm em um .zip: extraia.', 'No SEI, crie o documento do resultado, copie tudo do Word e cole.', 'Inclua os PDFs dos estudantes como documentos externos, com acesso restrito: eles têm CPF e dados pessoais.', 'Cada professor escreve DEFERIDO ou INDEFERIDO em Resultado e, se precisar, explica em Observação.', 'Com tudo preenchido, a comissão confere o número do edital, a Direção-Geral assina e o resultado é publicado.', 'Se houver recursos, "Decisão dos recursos" e "Baixar os recursos" aparecem aqui.', 'Para o resultado final, copie o preliminar, troque PRELIMINAR por FINAL e atualize o que mudou com os recursos.'].map(function (t) { return h('li', { text: t }); }))])]);
 }
 
 /* ---------- pedidos ---------- */
@@ -136,10 +156,10 @@ function abaPedidos() {
     if (!P.pedidos.length) corpo.appendChild(h('div', { class: 'parte' }, [h('h2', { text: 'Nenhum pedido ainda' }), h('p', { style: 'margin:8px 0 0', text: 'O requerimento fica aberto de ' + dataHora(CFG.requerimentoInicio) + ' até ' + dataHora(CFG.requerimentoFim) + '. Os pedidos aparecem aqui assim que chegam.' })]));
   }
   refazer();
-  return [P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'A Gerência de Ensino abre o processo do curso no SEI, com o PDF de cada estudante e o quadro onde os professores marcam Deferido ou Indeferido. Aqui você consulta os pedidos.' }),
+  return [P.soTestes && P.pedidos.length + P.recursos.length ? blocoTestes() : null, P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'A Gerência de Ensino leva ao SEI o PDF de cada estudante e a planilha do resultado, onde os professores escrevem Deferido ou Indeferido. Aqui você consulta os pedidos.' }),
     h('div', { class: 'filtros' }, [P.cursos.length > 1 ? lista('f-curso', 'Curso', [['', 'Todos os cursos']].concat(P.cursos.map(function (c) { return [c, c]; })), FILTRO.curso, function (v) { FILTRO.curso = v; refazer(); }) : null,
       lista('f-tipo', 'Tipo de pedido', [['', 'Os dois']].concat(Object.keys(TIPOS).map(function (t) { return [t, TIPOS[t]]; })), FILTRO.tipo, function (v) { FILTRO.tipo = v; refazer(); }), h('div', { class: 'campo' }, [h('label', { 'for': 'f-busca', text: 'Procurar' }), busca])]),
-    h('div', { class: 'baixar' }, [botao('Baixar a planilha (Excel)', '', function () { return baixarPlanilha(filtrados()); }, aviso), botao('Baixar todos em Word (.zip)', 'sec', function () { return baixarTodos(filtrados(), aviso); }, aviso)]), aviso, conta]) : null,
+    h('div', { class: 'baixar' }, [botao('Baixar a planilha (Excel)', '', function () { return baixarPlanilha(filtrados()); }, aviso), botao('Word de cada estudante (.zip)', 'sec', function () { return baixarTodos(filtrados(), aviso); }, aviso)]), aviso, conta]) : null,
     corpo];
 }
 function cartao(e) {
@@ -234,6 +254,32 @@ function abaCoordenacoes() {
   }, aviso);
   return [h('section', { class: 'parte' }, [h('h2', { text: 'Quem coordena cada curso' }), h('p', { style: 'margin:8px 0 0', text: 'A pessoa entra em ' + location.href.split('#')[0] + ' com a matrícula e vê só os pedidos do seu curso. Ao salvar alguém novo, o site cria uma senha provisória e manda por e-mail. No dia seguinte ao fim do prazo, o mesmo e-mail recebe a lista de pedidos. Pode pôr mais de um e-mail, separados por vírgula.' })])]
     .concat(linhas.map(function (l) { return l.el; }), h('section', { class: 'parte fixo' }, [h('div', { class: 'baixar' }, [salvar]), aviso]));
+}
+
+/* ---------- datas (só a Gerência) ---------- */
+/** '13/01/2027 00:00' <-> '2027-01-13T00:00', o formato dos campos de data do navegador */
+function paraCampo(v) { return v.slice(6, 10) + '-' + v.slice(3, 5) + '-' + v.slice(0, 2) + (v.length > 10 ? 'T' + v.slice(11) : ''); }
+function doCampo(v) { var m = v.match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : ''; }
+var GRUPOS = [['Inscrições (requerimento)', [['requerimentoInicio', 'Abrem em'], ['requerimentoFim', 'Fecham em']]], ['Exames de proficiência', [['examesInicio', 'Primeiro dia'], ['examesFim', 'Último dia']]], ['Recurso', [['recursoInicio', 'Abre em'], ['recursoFim', 'Fecha em']]],
+  ['Publicações no portal', [['publicacao', 'Edital'], ['resultadoPreliminar', 'Resultado preliminar'], ['decisaoRecursos', 'Decisão dos recursos'], ['resultadoFinal', 'Resultado final']]]];
+function abaDatas() {
+  if (!P.datas) return [h('section', { class: 'parte' }, [h('h2', { text: 'Falta atualizar o servidor' }), h('p', { style: 'margin:8px 0 0', text: 'Para mudar as datas por aqui, cole o Codigo.gs novo no Apps Script da planilha e publique: Implantar, Gerenciar implantações, lápis, Nova versão, Implantar. Depois, toque em Atualizar.' })])];
+  var campos = [], aviso = novoRecado(); aviso.id = 'd-aviso';
+  var campo = function (k, rotulo) {
+    var v = P.datas[k], i = h('input', { id: 'd-' + k, type: v.length > 10 ? 'datetime-local' : 'date', value: paraCampo(v) }), falha = h('p', { class: 'falha', hidden: true, role: 'alert' }), el = h('div', { class: 'campo' }, [h('label', { 'for': 'd-' + k, text: rotulo }), i, falha]);
+    campos.push({ k: k, i: i, marcar: function (m) { el.classList.toggle('ruim', !!m); falha.hidden = !m; falha.textContent = m || ''; } }); return el;
+  };
+  var marcar = function (e) { campos.forEach(function (c) { c.marcar(e[c.k]); }); }, salvar = botao('Salvar as datas', '', function () {
+    var d = {}; campos.forEach(function (c) { d[c.k] = doCampo(c.i.value); });
+    var e = errosDatas(d); marcar(e);
+    if (Object.keys(e).length) throw new Error('Nada foi salvo. Confira as datas marcadas.');
+    return chamar('salvarDatas', { datas: d }).then(function (r) {
+      P.datas = r.datas; P.soTestes = r.soTestes; usarDatas(r); faixa(); pintar();
+      recado(document.getElementById('d-aviso'), 'bom', ['Datas salvas. Já valem no site.', 'Inscrições de ' + dataHora(r.datas.requerimentoInicio) + ' até ' + dataHora(r.datas.requerimentoFim) + ': ' + { antes: 'ainda não abriram.', aberta: 'abertas agora.', encerrada: 'encerradas.' }[janela(r.datas.requerimentoInicio, r.datas.requerimentoFim, agora())]]);
+    });
+  }, aviso);
+  return [h('section', { class: 'parte datas' }, [h('h2', { text: 'Datas do edital' }), h('p', { style: 'margin:8px 0 0', text: 'Valem para o site inteiro assim que você salva: formulários, cronograma e e-mails. O edital publicado não muda: se ele já saiu, publique também a retificação.' })]
+    .concat(GRUPOS.map(function (g) { return h('div', {}, [h('h3', { text: g[0] }), h('div', { class: 'dupla' }, g[1].map(function (x) { return campo(x[0], x[1]); }))]); }), h('div', { class: 'baixar' }, [salvar]), aviso))];
 }
 
 window.onhashchange = function () { if (CFG && !TOKEN) telaEntrada(); };
