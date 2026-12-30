@@ -38,7 +38,7 @@ function carregar() {
 function respondido(o) { return o.parecer && o.parecer.respondido; }
 function pintar(recem) {
   var falta = P.itens.filter(function (o) { return !respondido(o); }).sort(function (a, b) { return b.recurso - a.recurso; }), feitos = P.itens.filter(respondido), rec = falta.some(function (o) { return o.recurso; });
-  mostrar([h('div', { class: 'cabeca' }, [h('div', {}, [h('h1', { text: 'Olá, ' + P.nome }), h('p', { class: 'sub', text: falta.length ? 'Falta o seu parecer em ' + plural(falta.length, 'pedido', 'pedidos') + '. ' + (rec ? 'A decisão dos recursos sai em ' + CFG.decisaoRecursos : 'O resultado preliminar sai em ' + CFG.resultadoPreliminar) + '.' : '' })]),
+  mostrar([h('div', { class: 'cabeca' }, [h('div', {}, [h('h1', { text: 'Olá, ' + P.nome }), h('p', { class: 'sub', text: falta.length ? 'Falta o seu parecer em ' + plural(falta.length, 'pedido', 'pedidos') + '. ' + (rec ? 'A decisão dos recursos sai em ' + CFG.decisaoRecursos : (agora() >= dataMs(CFG.pareceresFim) + 864e5 ? 'O prazo era ' + CFG.pareceresFim + ': responda o quanto antes' : 'Responda até ' + CFG.pareceresFim) + '. O resultado preliminar sai em ' + CFG.resultadoPreliminar) + '.' : '' })]),
     h('div', { class: 'cabeca-acoes' }, [h('button', { class: 'btn sec', text: 'Sair', onclick: function () { lembrar(''); telaEntrada(); } })])]),
     recem ? h('div', { class: 'recado bom', role: 'status', id: 'recem' }, [h('p', { text: 'Parecer registrado: ' + recem.nome + ', ' + recem.parecer.resultado + '.' })]) : null,
     P.encerrado ? h('p', { class: 'alerta', text: 'O resultado final já saiu, e os pareceres estão encerrados.' }) : null,
@@ -46,7 +46,7 @@ function pintar(recem) {
     .concat(falta.map(cartao), feitos.length ? h('h2', { class: 'curso', text: 'Já respondidos' }) : null, feitos.map(cartao)));
 }
 function fatos(l) { return h('dl', { class: 'fatos' }, l.filter(function (x) { return x && x[1]; }).map(function (x) { return h('div', {}, [h('dt', { text: x[0] }), h('dd', {}, [x[1]])]); })); }
-/** O telefone, com o atalho para o WhatsApp: é por ele que o professor marca o exame. */
+/** O telefone do estudante, com o atalho para o WhatsApp. Só aparece no exame. */
 function telefone(t) {
   var d = soDigitos(t); if (!d) return '';
   return h('span', {}, [h('a', { href: 'tel:' + d, text: t }), d.length === 10 || d.length === 11 ? ' ou ' : '', d.length === 10 || d.length === 11 ? h('a', { href: 'https://wa.me/55' + d, target: '_blank', rel: 'noopener noreferrer', text: 'abrir no WhatsApp' }) : null]);

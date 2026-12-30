@@ -139,6 +139,7 @@ footer { max-width:1000px; margin:0 auto; padding:8px 18px 36px; color:var(--cin
 @media (max-width:520px) { .baixar .btn { width:100%; } }
 .como summary { cursor:pointer; font-weight:700; } .como ol { margin:10px 0 0; padding-left:1.3em; }
 .curso { margin:28px 0 12px; } .estudante h3 { font-size:1.2rem; } .estudante .sub { margin:4px 0 0; overflow-wrap:anywhere; }
+.abas + .recado { margin:0 0 14px; }
 .alerta { background:#fff8e1; border-left:6px solid #f2b705; border-radius:8px; padding:8px 12px; margin:12px 0 0; }
 .itens { list-style:none; padding:0; margin:12px 0 0; } .itens li { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; margin:0; padding:10px 0; border-top:1px solid var(--linha); }
 .itens .oque { flex:1 1 240px; } .itens .oque b, .itens .oque span { display:block; } .itens .oque span { color:var(--cinza); font-size:.95rem; }

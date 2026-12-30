@@ -63,6 +63,17 @@ function blocoTestes() {
     }, aviso)]), aviso]);
 }
 
+/** As datas foram mudadas para testar: apaga tudo e volta às do edital. O servidor só deixa antes da abertura do edital. */
+function blocoRecomecar() {
+  var aviso = novoRecado(), n = P.pedidos.length + P.recursos.length;
+  return h('section', { class: 'parte testes recomecar' }, [h('h2', { text: 'Mudou as datas para testar?' }), h('p', { style: 'margin:8px 0 0', text: 'Este botão apaga todos os pedidos, recursos e pareceres e volta às datas do edital: as inscrições abrem em ' + dataHora(P.podeRecomecar) + '. A lista de estudantes, as coordenações e as senhas continuam. Se já chegou pedido de verdade, não use.' }),
+    h('div', { class: 'baixar' }, [botao('Apagar tudo e voltar as datas', '', function () {
+      var r = prompt((n ? 'Isto apaga ' + plural(P.pedidos.length, 'pedido', 'pedidos') + ' e ' + plural(P.recursos.length, 'recurso', 'recursos') + '. ' : '') + 'Para confirmar, digite APAGAR:'); if (r === null) return;
+      if (semAcento(r) !== 'apagar') throw new Error('Nada foi apagado. Para confirmar, digite APAGAR.');
+      return chamar('recomecar', {}, 120).then(carregar).then(function () { var x = novoRecado(); recado(x, 'bom', 'Tudo apagado. As datas do edital voltaram: as inscrições abrem em ' + dataHora(CFG.requerimentoInicio) + '.'); document.querySelector('.abas').after(x); });
+    }, aviso)]), aviso]);
+}
+
 /* ---------- o que vai para o SEI (só a Gerência) ---------- */
 /** O Word com todos os cursos. Busca a lista de novo, para não faltar quem enviou com a página aberta. */
 async function baixarResultado(k, aviso) {
@@ -96,14 +107,14 @@ function blocoProcessos() {
   var documento = function (k, texto, rotulo) { var aviso = novoRecado(), c = contaDoResultado(P.pedidos, P.recursos, k); return linha({ 'data-documento': k }, RESULTADO[k].titulo, texto + ' ' + (c.falta ? 'Confirmados: ' + (c.total - c.falta) + ' de ' + c.total + '. O resto sai em branco.' : 'Tudo confirmado.'), [botao(rotulo, '', function () { return baixarResultado(k, aviso); }, aviso)], aviso); }, avisoPdf = novoRecado();
   return h('section', { class: 'parte processos' }, [h('h2', { text: 'Para levar ao SEI' }), h('p', { style: 'margin:8px 0 0', text: 'O resultado sai pronto em Word, com todos os cursos, já com o que os professores responderam e as coordenações confirmaram.' }),
     aberto('requerimentoInicio', 'requerimentoFim') ? h('p', { class: 'alerta', text: 'O prazo vai até ' + dataHora(CFG.requerimentoFim) + '. Baixe depois, para não faltar ninguém.' }) : aberto('recursoInicio', 'recursoFim') ? h('p', { class: 'alerta', text: 'O prazo do recurso vai até ' + dataHora(CFG.recursoFim) + '. Baixe os recursos depois.' }) : null,
-    h('ul', { class: 'itens' }, [documento('pedidos', 'Uma tabela por curso.', 'Baixar o resultado (Word)'), P.recursos.length ? documento('recursos', 'Só os pedidos com recurso.', 'Baixar a decisão (Word)') : null, P.soTestes || janela(CFG.recursoInicio, CFG.recursoFim, agora()) === 'encerrada' ? documento('final', 'O preliminar, com o que mudou nos recursos.', 'Baixar o resultado final (Word)') : null,
+    h('ul', { class: 'itens' }, [documento('pedidos', 'Uma tabela por curso.', 'Baixar o resultado (Word)'), P.recursos.length ? documento('recursos', 'Só os pedidos com recurso.', 'Baixar a decisão (Word)') : null, documento('final', janela(CFG.recursoInicio, CFG.recursoFim, agora()) === 'encerrada' ? 'O preliminar, com o que mudou nos recursos.' : 'O preliminar, com o que mudar nos recursos. Baixe depois do recurso, que fecha em ' + dataHora(CFG.recursoFim) + '.', 'Baixar o resultado final (Word)'),
       linha({ 'data-documento': 'pareceres' }, 'Pareceres dos professores', 'Quem respondeu, quando, e quem confirmou. É o comprovante para o processo.', [botao('Baixar os pareceres (PDF)', 'sec', function () { return baixarPareceres(avisoPdf); }, avisoPdf)], avisoPdf)].filter(Boolean)),
     h('details', { class: 'como' }, [h('summary', { text: 'PDFs dos estudantes, por curso' }), h('p', { class: 'sub', style: 'margin:8px 0 0', text: 'Os professores já abrem os documentos pelo link. Baixe se quiser guardar no processo.' }), h('ul', { class: 'itens' }, P.cursos.map(function (c) {
       var d = es.filter(function (e) { return e.curso === c; }), aviso = novoRecado(), soma = function (k) { return d.reduce(function (s, e) { return s + e[k].length; }, 0); }, np = soma('pedidos'), nr = soma('recursos'); if (!np && !nr) return null;
       return linha({ 'data-curso': c }, c, plural(d.length, 'estudante', 'estudantes') + ', ' + plural(np, 'pedido', 'pedidos') + (nr ? ' e ' + plural(nr, 'recurso', 'recursos') : ''),
         [np ? botao('Baixar os PDFs', 'sec', function () { return baixarPdfs(c, 'pedidos', aviso); }, aviso) : null, nr ? botao('Baixar os recursos', 'sec', function () { return baixarPdfs(c, 'recursos', aviso); }, aviso) : null], aviso);
     }).filter(Boolean))]),
-    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['Depois do prazo, cada coordenação indica os professores na aba Pareceres. O site manda o link a cada um.', 'O professor responde pelo link e a coordenação confirma.', 'Com tudo confirmado, baixe o resultado preliminar em Word e os pareceres em PDF.', 'No SEI, crie o documento do resultado, copie tudo do Word e cole. Confira o número do edital.', 'Inclua o PDF dos pareceres como documento externo, com acesso restrito: ele tem dados pessoais.', 'A Direção-Geral assina e o resultado é publicado.', 'Depois do prazo do recurso, faça o mesmo com a decisão dos recursos e o resultado final, que aparecem aqui.'].map(function (t) { return h('li', { text: t }); }))])]);
+    h('details', { class: 'como' }, [h('summary', { text: 'Passo a passo no SEI' }), h('ol', {}, ['A qualquer momento, cada coordenação indica os professores na aba Pareceres. O site manda o link a cada um.', 'O professor responde pelo link e a coordenação confirma.', 'Com tudo confirmado, baixe o resultado preliminar em Word e os pareceres em PDF.', 'No SEI, crie o documento do resultado, copie tudo do Word e cole. Confira o número do edital.', 'Inclua o PDF dos pareceres como documento externo, com acesso restrito: ele tem dados pessoais.', 'A Direção-Geral assina e o resultado é publicado.', 'Depois do prazo do recurso, faça o mesmo com a decisão dos recursos e o resultado final.'].map(function (t) { return h('li', { text: t }); }))])]);
 }
 
 /* ---------- pedidos ---------- */
@@ -130,7 +141,7 @@ function abaPedidos() {
     if (!P.pedidos.length) corpo.appendChild(h('div', { class: 'parte' }, [h('h2', { text: 'Nenhum pedido ainda' }), h('p', { style: 'margin:8px 0 0', text: 'O requerimento fica aberto de ' + dataHora(CFG.requerimentoInicio) + ' até ' + dataHora(CFG.requerimentoFim) + '. Os pedidos aparecem aqui assim que chegam.' })]));
   }
   refazer();
-  return [P.soTestes && P.pedidos.length + P.recursos.length ? blocoTestes() : null, P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'Aqui você consulta os pedidos. Os professores são indicados na aba Pareceres.' }),
+  return [!(P.pedidos.length + P.recursos.length) ? null : P.soTestes ? blocoTestes() : P.podeRecomecar ? blocoRecomecar() : null, P.gestor && P.pedidos.length ? blocoProcessos() : null, P.pedidos.length ? h('section', { class: 'parte' }, [P.gestor ? h('h2', { style: 'margin-bottom:12px', text: 'Todos os pedidos' }) : h('p', { style: 'margin:0 0 14px', text: 'Aqui você consulta os pedidos. Os professores são indicados na aba Pareceres.' }),
     h('div', { class: 'filtros' }, [P.cursos.length > 1 ? lista('f-curso', 'Curso', [['', 'Todos os cursos']].concat(P.cursos.map(function (c) { return [c, c]; })), FILTRO.curso, function (v) { FILTRO.curso = v; refazer(); }) : null,
       lista('f-tipo', 'Tipo de pedido', [['', 'Os dois']].concat(Object.keys(TIPOS).map(function (t) { return [t, TIPOS[t]]; })), FILTRO.tipo, function (v) { FILTRO.tipo = v; refazer(); }), h('div', { class: 'campo' }, [h('label', { 'for': 'f-busca', text: 'Procurar' }), busca])]),
     h('div', { class: 'baixar' }, [botao('Baixar a planilha (Excel)', '', function () { return baixarPlanilha(filtrados()); }, aviso), botao('Word de cada estudante (.zip)', 'sec', function () { return baixarTodos(filtrados(), aviso); }, aviso)]), aviso, conta]) : null,
@@ -215,7 +226,9 @@ function abaPareceres() {
   }, aviso);
   var podem = l.filter(function (o) { return situacao(o) === 1; }).map(function (o) { return o.id; }), pode = P.podeIndicar.pedidos;
   return [h('section', { class: 'parte' }, [h('h2', { text: 'Pareceres dos professores' }), h('p', { style: 'margin:8px 0 0', text: 'Escreva o nome e o e-mail institucional do professor de cada componente e salve. O site manda o link para ele, que lê os documentos e responde. Depois, confirme: só o que está confirmado entra no resultado.' }),
-    pode ? null : h('p', { class: 'alerta', text: 'A indicação começa depois do fim do prazo: ' + dataHora(CFG.requerimentoFim) + '.' }), pode && P.recursos.length && !P.podeIndicar.recursos ? h('p', { class: 'alerta', text: 'O professor dos recursos pode ser indicado depois de ' + dataHora(CFG.recursoFim) + '.' }) : null,
+    gs.some(function (g) { return !g.recurso && g.tipo === 'proficiencia'; }) ? h('p', { style: 'margin:8px 0 0', text: 'Exame de proficiência: entre em contato com o estudante para marcar o dia e a hora, e combine com o professor. O estudante também foi orientado a procurar a coordenação.' }) : null,
+    pode ? null : h('p', { class: 'alerta', text: 'A indicação começa quando as inscrições abrirem: ' + dataHora(CFG.requerimentoInicio) + '.' }), pode && P.recursos.length && !P.podeIndicar.recursos ? h('p', { class: 'alerta', text: 'O professor dos recursos pode ser indicado a partir de ' + dataHora(CFG.recursoInicio) + '.' }) : null,
+    pode && janela(CFG.requerimentoInicio, CFG.requerimentoFim, agora()) === 'aberta' ? h('p', { class: 'alerta', text: 'As inscrições vão até ' + dataHora(CFG.requerimentoFim) + ': ainda podem chegar pedidos. Se o estudante enviar um pedido de novo, ele volta para o mesmo professor.' }) : null,
     P.cursos.length > 1 ? h('div', { class: 'filtros', style: 'margin-top:14px' }, [lista('p-curso', 'Curso', [['', 'Todos os cursos']].concat(P.cursos.map(function (c) { return [c, c]; })), FILTRO.curso, function (v) { FILTRO.curso = v; pintar(); })]) : null,
     l.length ? h('ul', { class: 'placar' }, SITUACAO.map(function (s, i) { return h('li', { class: i === 1 && n[1] || i === 0 && n[0] && pode ? 'pede' : null }, [h('b', { text: String(n[i]) }), h('span', { text: s[0] })]); })) : h('p', { class: 'conta', text: 'Nenhum pedido ainda.' }),
     h('div', { class: 'baixar' }, [podem.length ? botao(podem.length === 1 ? 'Confirmar a resposta' : 'Confirmar as ' + podem.length + ' respostas', '', function () { if (confirm('Confirmar ' + plural(podem.length, 'parecer', 'pareceres') + '? Leia as respostas antes: elas vão para o resultado.')) return confirmar(podem); }, aviso) : null,
@@ -240,7 +253,7 @@ function blocoDoGrupo(g, i, conhecidos, confirmar, refaz) {
   }
   return h('section', { class: 'parte parecer', 'data-grupo': i }, [h('h3', { text: g.componente }), h('p', { class: 'sub', text: (g.recurso ? 'Recurso, ' : '') + TIPOS[g.tipo] }), caixa, h('ul', { class: 'itens' }, g.itens.map(function (o) {
     var x = o.parecer || {}, s = situacao(o), aviso = novoRecado();
-    return h('li', { 'data-id': o.id }, [h('span', { class: 'selo ' + SITUACAO[s][1], text: SITUACAO[s][0] }), h('span', { class: 'oque' }, [h('b', { text: o.nome }), h('span', { text: 'Matrícula ' + o.matricula + (x.respondido ? '. Respondido em ' + x.respondido : '') + (x.confirmado ? '. Confirmado por ' + x.por + ', em ' + x.confirmado : '') }),
+    return h('li', { 'data-id': o.id }, [h('span', { class: 'selo ' + SITUACAO[s][1], text: SITUACAO[s][0] }), h('span', { class: 'oque' }, [h('b', { text: o.nome }), h('span', { text: 'Matrícula ' + o.matricula + (!g.recurso && g.tipo === 'proficiencia' && o.telefone ? '. Telefone ' + o.telefone : '') + (x.respondido ? '. Respondido em ' + x.respondido : '') + (x.confirmado ? '. Confirmado por ' + x.por + ', em ' + x.confirmado : '') }),
       x.respondido ? h('span', { class: 'resposta' }, [h('b', { class: x.resultado === 'Deferido' ? 'sim' : 'nao', text: x.resultado + (x.nota ? ', nota ' + x.nota : '') }), x.observacao ? h('span', { text: x.observacao }) : null]) : null]),
       s === 1 ? botao('Confirmar', 'sec', function () { return confirmar([o.id]); }, aviso) : null,
       P.gestor && x.respondido ? botao('Reabrir', 'link', function () { var m = prompt('O parecer volta para ' + x.professor + ' responder de novo. Escreva o motivo, que vai no e-mail:'); if (m === null) return; return chamar('reabrirParecer', { id: o.id, motivo: m }).then(function (r) { return refaz(r.enviado ? 'bom' : 'ruim', r.enviado ? 'Parecer reaberto. O professor recebeu o link de novo.' : 'Parecer reaberto, mas o e-mail não saiu. Toque em "Lembrar quem falta" mais tarde.'); }); }, aviso) : null, aviso]);
@@ -275,7 +288,27 @@ function abaEstudantes() {
   }, aviso); aviso.id = 'e-aviso';
   return [h('section', { class: 'parte' }, [h('h2', { text: 'Importar a lista de estudantes' }), h('p', { style: 'margin-top:8px', text: 'É ela que preenche os dados quando o estudante digita a matrícula e a data de nascimento. Use o relatório de alunos do SUAP (Excel), com as colunas Matrícula, Nome, Descrição do Curso, Data de Nascimento e Situação no Curso. Se o relatório tiver E-mail e Telefone, eles também entram.' }),
     h('p', { class: 'sub', text: 'Entram só os matriculados dos cursos do edital. Importar de novo acrescenta e atualiza.' }), h('div', { class: 'campo' }, [h('label', { 'for': 'e-arquivo', text: 'Arquivo do SUAP' }), arq]), h('div', { class: 'campo' }, [h('label', { class: 'caixa' }, [zera, h('span', { text: 'Apagar a lista atual antes de importar' })])]), h('div', { class: 'baixar' }, [b]), aviso]),
-    h('section', { class: 'parte' }, [h('h2', { text: total ? plural(total, 'estudante', 'estudantes') + ' na lista' : 'A lista está vazia' }), total ? h('table', { class: 'quadro' }, P.cursos.map(function (c) { return h('tr', {}, [h('td', { text: c }), h('td', { text: String(P.estudantes[c] || 0) })]); })) : h('p', { style: 'margin:8px 0 0', text: 'Sem a lista o formulário funciona, mas cada estudante digita todos os dados.' })])];
+    h('section', { class: 'parte' }, [h('h2', { text: total ? plural(total, 'estudante', 'estudantes') + ' na lista' : 'A lista está vazia' }), total ? h('table', { class: 'quadro' }, P.cursos.map(function (c) { return h('tr', {}, [h('td', { text: c }), h('td', { text: String(P.estudantes[c] || 0) })]); })) : h('p', { style: 'margin:8px 0 0', text: 'Sem a lista o formulário funciona, mas cada estudante digita todos os dados.' })]), total ? blocoRemover() : null];
+}
+/** Tira uma pessoa da lista. Os pedidos dela continuam. */
+function blocoRemover() {
+  var aviso = novoRecado(), i = h('input', { type: 'text', id: 'r-busca', maxlength: 80, autocomplete: 'off' }), ul = h('ul', { class: 'itens', id: 'r-achados' }); aviso.id = 'r-aviso';
+  var procurar = botao('Procurar', 'sec', function () {
+    ul.innerHTML = '';
+    return chamar('procurarEstudantes', { busca: i.value }).then(function (r) {
+      if (!r.total) return recado(aviso, 'ruim', 'Ninguém na lista com esse nome ou matrícula.');
+      if (r.total > r.achados.length) recado(aviso, '', 'Mostrando ' + r.achados.length + ' de ' + r.total + '. Escreva mais do nome para achar a pessoa.');
+      r.achados.forEach(function (e) {
+        ul.appendChild(h('li', {}, [h('span', { class: 'oque' }, [h('b', { text: e.nome }), h('span', { text: 'Matrícula ' + e.matricula + '. ' + e.curso + (e.pedidos ? '. Tem ' + plural(e.pedidos, 'pedido', 'pedidos') : '') + '.' })]), botao('Remover', 'sec', function () {
+          if (!confirm('Remover ' + e.nome + ' (' + e.matricula + ') da lista de estudantes?' + (e.pedidos ? ' ' + (e.pedidos === 1 ? 'O pedido que já foi enviado continua.' : 'Os ' + e.pedidos + ' pedidos que já foram enviados continuam.') : ''))) return;
+          return chamar('removerEstudante', { matricula: e.matricula }).then(function (x) { P.estudantes = x.porCurso; pintar(); var a = document.getElementById('r-aviso') || document.getElementById('e-aviso'); recado(a, 'bom', x.nome + ' saiu da lista.'); a.scrollIntoView({ block: 'center' }); });
+        }, aviso)]));
+      });
+    });
+  }, aviso);
+  i.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); procurar.click(); } };
+  return h('section', { class: 'parte' }, [h('h2', { text: 'Remover um estudante' }), h('p', { style: 'margin:8px 0 0', text: 'Tira a pessoa só da lista. Os pedidos que ela já fez continuam, e ela ainda pode enviar pedido digitando os dados: a planilha marca que não está na lista. Se estiver no próximo relatório do SUAP, volta ao importar.' }),
+    h('div', { class: 'campo' }, [h('label', { 'for': 'r-busca', text: 'Nome ou matrícula' }), i]), h('div', { class: 'baixar' }, [procurar]), aviso, ul]);
 }
 
 /* ---------- coordenações (só a Gerência) ---------- */
@@ -303,13 +336,13 @@ function abaCoordenacoes() {
 /** '13/01/2027 00:00' <-> '2027-01-13T00:00', o formato dos campos de data do navegador */
 function paraCampo(v) { return v.slice(6, 10) + '-' + v.slice(3, 5) + '-' + v.slice(0, 2) + (v.length > 10 ? 'T' + v.slice(11) : ''); }
 function doCampo(v) { var m = v.match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : ''; }
-var GRUPOS = [['Inscrições (requerimento)', [['requerimentoInicio', 'Abrem em'], ['requerimentoFim', 'Fecham em']]], ['Exames de proficiência', [['examesInicio', 'Primeiro dia'], ['examesFim', 'Último dia']]], ['Recurso', [['recursoInicio', 'Abre em'], ['recursoFim', 'Fecha em']]],
+var GRUPOS = [['Inscrições (requerimento)', [['requerimentoInicio', 'Abrem em'], ['requerimentoFim', 'Fecham em']]], ['Exames de proficiência', [['examesInicio', 'Primeiro dia'], ['examesFim', 'Último dia']], 'Podem ser a qualquer momento, desde a abertura das inscrições até o resultado preliminar.'], ['Pareceres dos professores', [['pareceresFim', 'Responder até']], 'O professor pode responder a qualquer momento. Esta data vai no e-mail dele. Quem atrasar ainda consegue responder, até o resultado final.'], ['Recurso', [['recursoInicio', 'Abre em'], ['recursoFim', 'Fecha em']]],
   ['Publicações no portal', [['publicacao', 'Edital'], ['resultadoPreliminar', 'Resultado preliminar'], ['decisaoRecursos', 'Decisão dos recursos'], ['resultadoFinal', 'Resultado final']]]];
 function abaDatas() {
   if (!P.datas) return [h('section', { class: 'parte' }, [h('h2', { text: 'Falta atualizar o servidor' }), h('p', { style: 'margin:8px 0 0', text: 'Para mudar as datas por aqui, cole o Codigo.gs novo no Apps Script da planilha e publique: Implantar, Gerenciar implantações, lápis, Nova versão, Implantar. Depois, toque em Atualizar.' })])];
   var campos = [], aviso = novoRecado(); aviso.id = 'd-aviso';
   var campo = function (k, rotulo) {
-    var v = P.datas[k], i = h('input', { id: 'd-' + k, type: v.length > 10 ? 'datetime-local' : 'date', value: paraCampo(v) }), falha = h('p', { class: 'falha', hidden: true, role: 'alert' }), el = h('div', { class: 'campo' }, [h('label', { 'for': 'd-' + k, text: rotulo }), i, falha]);
+    var v = P.datas[k] || CFG[k], i = h('input', { id: 'd-' + k, type: v.length > 10 ? 'datetime-local' : 'date', value: paraCampo(v) }), falha = h('p', { class: 'falha', hidden: true, role: 'alert' }), el = h('div', { class: 'campo' }, [h('label', { 'for': 'd-' + k, text: rotulo }), i, falha]);
     campos.push({ k: k, i: i, marcar: function (m) { el.classList.toggle('ruim', !!m); falha.hidden = !m; falha.textContent = m || ''; } }); return el;
   };
   var marcar = function (e) { campos.forEach(function (c) { c.marcar(e[c.k]); }); }, salvar = botao('Salvar as datas', '', function () {
@@ -317,12 +350,12 @@ function abaDatas() {
     var e = errosDatas(d); marcar(e);
     if (Object.keys(e).length) throw new Error('Nada foi salvo. Confira as datas marcadas.');
     return chamar('salvarDatas', { datas: d }).then(function (r) {
-      P.datas = r.datas; P.soTestes = r.soTestes; usarDatas(r); faixa(); pintar();
+      P.datas = r.datas; P.soTestes = r.soTestes; P.podeRecomecar = r.podeRecomecar; usarDatas(r); faixa(); pintar();
       recado(document.getElementById('d-aviso'), 'bom', ['Datas salvas. Já valem no site.', 'Inscrições de ' + dataHora(r.datas.requerimentoInicio) + ' até ' + dataHora(r.datas.requerimentoFim) + ': ' + { antes: 'ainda não abriram.', aberta: 'abertas agora.', encerrada: 'encerradas.' }[janela(r.datas.requerimentoInicio, r.datas.requerimentoFim, agora())]]);
     });
   }, aviso);
   return [h('section', { class: 'parte datas' }, [h('h2', { text: 'Datas do edital' }), h('p', { style: 'margin:8px 0 0', text: 'Valem para o site inteiro assim que você salva: formulários, cronograma e e-mails. O edital publicado não muda: se ele já saiu, publique também a retificação.' })]
-    .concat(GRUPOS.map(function (g) { return h('div', {}, [h('h3', { text: g[0] }), h('div', { class: 'dupla' }, g[1].map(function (x) { return campo(x[0], x[1]); }))]); }), h('div', { class: 'baixar' }, [salvar]), aviso))];
+    .concat(GRUPOS.map(function (g) { return h('div', {}, [h('h3', { text: g[0] }), g[2] ? h('p', { class: 'sub', text: g[2] }) : null, h('div', { class: 'dupla' }, g[1].map(function (x) { return campo(x[0], x[1]); }))]); }), h('div', { class: 'baixar' }, [salvar]), aviso)), P.podeRecomecar ? blocoRecomecar() : null];
 }
 
 window.onhashchange = function () { if (CFG && !TOKEN) telaEntrada(); };

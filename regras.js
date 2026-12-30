@@ -39,15 +39,20 @@ function emTeste(c, agora) { return c.teste === true && agora < dataMs(c.requeri
 function janelaDe(c, nome, agora) { return emTeste(c, agora) ? 'aberta' : janela(c[nome + 'Inicio'], c[nome + 'Fim'], agora); }
 
 /** O cronograma, na ordem. Requerimento e recurso têm hora; as outras datas valem o dia inteiro. */
-var DATAS = { publicacao: 'Publicação do edital', requerimentoInicio: 'Abertura das inscrições', requerimentoFim: 'Fim das inscrições', examesInicio: 'Primeiro dia dos exames', examesFim: 'Último dia dos exames', resultadoPreliminar: 'Resultado preliminar',
+var DATAS = { publicacao: 'Publicação do edital', requerimentoInicio: 'Abertura das inscrições', requerimentoFim: 'Fim das inscrições', examesInicio: 'Primeiro dia dos exames', examesFim: 'Último dia dos exames', pareceresFim: 'Prazo dos professores', resultadoPreliminar: 'Resultado preliminar',
   recursoInicio: 'Abertura do recurso', recursoFim: 'Fim do recurso', decisaoRecursos: 'Decisão dos recursos', resultadoFinal: 'Resultado final' };
+/** Cada data não pode ficar antes destas. Exames e pareceres podem ser a qualquer momento entre a abertura das inscrições e o resultado preliminar. */
+var DEPOIS_DE = { requerimentoInicio: ['publicacao'], requerimentoFim: ['requerimentoInicio'], examesInicio: ['requerimentoInicio'], examesFim: ['examesInicio'], pareceresFim: ['requerimentoInicio'], resultadoPreliminar: ['requerimentoFim', 'examesFim', 'pareceresFim'],
+  recursoInicio: ['resultadoPreliminar'], recursoFim: ['recursoInicio'], decisaoRecursos: ['recursoFim'], resultadoFinal: ['decisaoRecursos'] };
 function errosDatas(d) {
-  var e = {}, antes = '', dia = function (k) { return dataMs(limpa(d[k]).slice(0, 10)); };
+  var e = {}, dia = function (k) { return dataMs(limpa(d[k]).slice(0, 10)); };
   Object.keys(DATAS).forEach(function (k) {
     var v = limpa(d[k]), comHora = /^re(querimento|curso)(Inicio|Fim)$/.test(k);
-    if (dataMs(v) === null || !/^.{6}20/.test(v) || comHora !== v.length > 10) { e[k] = comHora ? 'Escolha a data e a hora.' : 'Escolha a data.'; return; }
-    if (antes && dia(k) < dia(antes)) e[k] = 'Esta data ficou antes de "' + DATAS[antes] + '" (' + limpa(d[antes]).slice(0, 10) + ').';
-    antes = k;
+    if (dataMs(v) === null || !/^.{6}20/.test(v) || comHora !== v.length > 10) e[k] = comHora ? 'Escolha a data e a hora.' : 'Escolha a data.';
+  });
+  Object.keys(DEPOIS_DE).forEach(function (k) {
+    var a = e[k] ? null : DEPOIS_DE[k].filter(function (x) { return dia(x) !== null && dia(k) < dia(x); })[0];
+    if (a) e[k] = 'Esta data ficou antes de "' + DATAS[a] + '" (' + limpa(d[a]).slice(0, 10) + ').';
   });
   ['requerimento', 'recurso'].forEach(function (q) { var a = q + 'Inicio', b = q + 'Fim'; if (!e[a] && !e[b] && dataMs(d[b]) <= dataMs(d[a])) e[b] = 'O fim precisa ser depois da abertura.'; });
   return e;

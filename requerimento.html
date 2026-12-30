@@ -7,15 +7,15 @@
 <title>Requerimento – Aproveitamento de Estudos e Exame de Proficiência</title>
 <meta name="description" content="Formulário de requerimento do edital do Campus Gurupi do IFTO.">
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="comum.css?v=5">
+<link rel="stylesheet" href="comum.css?v=6">
 </head>
 <body>
 <main class="form"><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
-<script src="regras.js?v=5"></script>
-<script src="componentes.js?v=5"></script>
-<script src="comum.js?v=5"></script>
-<script src="processo.js?v=5"></script>
-<script src="formulario.js?v=5"></script>
+<script src="regras.js?v=6"></script>
+<script src="componentes.js?v=6"></script>
+<script src="comum.js?v=6"></script>
+<script src="processo.js?v=6"></script>
+<script src="formulario.js?v=6"></script>
 <script>
 // Os nomes das perguntas seguem o formulário Google que este site substitui; a identificação vem primeiro, como no site do TCC.
 function esquecerCampos(ids) { ids.forEach(function (k) { delete CAMPOS[k]; delete ERROS[k]; }); }
@@ -64,7 +64,7 @@ function pintarComponente() {
 /* ---------- 3. orientações e 5. o que muda com o tipo de pedido ---------- */
 var TEXTO = {
   aproveitamento: ['Os documentos devem estar assinados pelo gestor da instituição de origem, em papel timbrado e carimbado.', 'A equivalência mínima é de 75% da carga horária e do conteúdo.', 'O aproveitamento não libera pré-requisito automaticamente.', 'Faça um requerimento para cada componente curricular.'],
-  proficiencia: ['É preciso estar matriculado no componente, nunca ter reprovado nele e nunca ter pedido o exame dele.', 'Você continua obrigado a frequentar as aulas durante o processo.', 'O professor liga para marcar o horário do exame, no Campus Gurupi.', 'A nota mínima é 6,0. Se reprovar, você cursa o componente ou pede trancamento.']
+  proficiencia: ['É preciso estar matriculado no componente, nunca ter reprovado nele e nunca ter pedido o exame dele.', 'Você continua obrigado a frequentar as aulas durante o processo.', 'O exame é no Campus Gurupi. Para marcar o horário, entre em contato com a coordenação do seu curso.', 'A nota mínima é 6,0. Se reprovar, você cursa o componente ou pede trancamento.']
 };
 function disciplina(k, titulo, dica) {
   return h('div', { class: 'disciplina', role: 'group', 'aria-label': titulo }, [h('h3', { text: titulo }), dica ? h('p', { class: 'dica', text: dica }) : null,
@@ -104,7 +104,7 @@ abrirFormulario({
         texto('nome', 'Nome Completo', { max: 120, auto: 'name', maiusculas: 'words' }),
         texto('cpf', 'CPF', { teclado: 'numeric', max: 14, formato: mascaraCpf }),
         texto('email', 'Endereço de e-mail', { tipo: 'email', max: 120, auto: 'email', dica: 'A confirmação vai para este endereço. Use um que você abre sempre.' }),
-        texto('telefone', 'Telefone com WhatsApp', { tipo: 'tel', max: 20, auto: 'tel', dica: 'Com DDD. É por ele que o professor marca o horário do exame.' }),
+        texto('telefone', 'Telefone com WhatsApp', { tipo: 'tel', max: 20, auto: 'tel', dica: 'Com DDD. A coordenação e o professor podem falar com você por ele.' }),
         escolha('solicitante', 'Quem está fazendo o pedido?', [['estudante', 'O próprio estudante'], ['representante', 'O representante legal', 'Pai, mãe ou responsável, por exemplo.']], pintarRep), rep]),
       h('section', { class: 'parte' }, [h('h2', { text: '3. Aproveitamento de Estudos ou Exame de Proficiência' }),
         escolha('tipo', 'Tipo de pedido', [['aproveitamento', TIPOS.aproveitamento, 'Já cursei o conteúdo em outro curso.'], ['proficiencia', TIPOS.proficiencia, 'Já domino o conteúdo e quero fazer a prova.']], function () { D.orientacoes = false; pintarTipo(); }), ORIENTA]),
@@ -121,7 +121,7 @@ abrirFormulario({
       ['E-mail', d.email], ['Telefone', d.telefone], ['Feito por', d.solicitante === 'representante' ? d.repNome + ', representante legal' : 'Estudante']];
   },
   recebido: 'Requerimento enviado', outro: 'Fazer outro requerimento',
-  aviso: function () { return 'O resultado preliminar sai em ' + CFG.resultadoPreliminar + ', no portal do campus. Se precisar de recurso, use aqui a matrícula e a data de nascimento.'; },
+  aviso: function () { return (D.tipo === 'proficiencia' ? 'Para marcar o horário do exame, entre em contato com a coordenação do seu curso. ' : '') + 'O resultado preliminar sai em ' + CFG.resultadoPreliminar + ', no portal do campus. Se precisar de recurso, use aqui a matrícula e a data de nascimento.'; },
   // "achado" sai para o site buscar de novo e mostrar o que já foi enviado. Para o próximo requerimento ficam os dados pessoais, a instituição, o histórico e a autorização; o que é do componente sai
   depois: function () { ['achado', 'periodo', 'escolha', 'componente', 'd1nome', 'd1nota', 'd1ch', 'd2nome', 'd2nota', 'd2ch', 'justificativa', 'matriculado', 'nuncaReprovou', 'nuncaPediu', 'aceite'].forEach(function (k) { delete D[k]; }); delete ARQ.ementa; delete ARQ.comprovante; }
 });
