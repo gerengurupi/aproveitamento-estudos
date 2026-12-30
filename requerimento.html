@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f9e41">
+<title>Requerimento – Aproveitamento de Estudos e Exame de Proficiência</title>
+<meta name="description" content="Formulário de requerimento do edital do Campus Gurupi do IFTO.">
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="comum.css?v=3">
+</head>
+<body>
+<main class="form"><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
+<script src="regras.js?v=3"></script>
+<script src="componentes.js?v=3"></script>
+<script src="comum.js?v=3"></script>
+<script src="processo.js?v=3"></script>
+<script src="formulario.js?v=3"></script>
+<script>
+// Os nomes das perguntas seguem o formulário Google que este site substitui; a identificação vem primeiro, como no site do TCC.
+function esquecerCampos(ids) { ids.forEach(function (k) { delete CAMPOS[k]; delete ERROS[k]; }); }
+function preencher(caixa, nos) { caixa.innerHTML = ''; caixa.hidden = !nos.length; nos.forEach(function (n) { if (n) caixa.appendChild(n); }); }
+
+/* ---------- 1 e 2. matrícula e nascimento trazem os dados do estudante ---------- */
+var COMPONENTE = h('section', { class: 'parte' }), DO_TIPO = h('section', { class: 'parte' }), ORIENTA = h('div'), DADOS = ['nome', 'cpf', 'email', 'telefone'];
+function pintarDados() { pintarCampos(DADOS); document.getElementById('c-nome').readOnly = !!D.daLista; pintarComponente(); }
+function dizerQuem() {
+  var f = D.feitos || [];
+  mostrarBusca('achou', 'Encontramos você: ' + D.nome, [D.daLista ? D.curso + '. Se algo estiver errado, escreva para ' + CFG.contato + '.' : 'Trouxemos os dados do seu envio anterior. Confira cada um.',
+    f.length ? 'Você já enviou: ' + f.map(function (x) { return x.componente + ' (' + x.data.slice(0, 5) + ')'; }).join(', ') + '. Se enviar o mesmo componente de novo, vale o último.' : '']);
+}
+var ACHAR = {
+  dica: 'Com a matrícula e a data de nascimento, o site preenche os seus dados.',
+  nao: ['Não achamos esta matrícula com esta data de nascimento.', 'Confira os dois números. Se você se matriculou há pouco tempo, siga em frente e preencha os seus dados.'], semRede: 'Siga em frente e preencha os seus dados.',
+  esquecer: function () { DADOS.concat('daLista', 'feitos', 'curso', 'periodo', 'escolha', 'componente').forEach(function (k) { delete D[k]; }); pintarDados(); },
+  lembra: function () { dizerQuem(); return true; },
+  achou: function (r) {
+    if (D.curso !== r.curso) { D.curso = r.curso; ['periodo', 'escolha', 'componente'].forEach(function (k) { delete D[k]; }); }
+    D.nome = r.nome; D.daLista = r.daLista; D.feitos = r.requerimentos; if (r.email) D.email = r.email; if (r.telefone) D.telefone = r.telefone;
+    pintarDados(); dizerQuem();
+  }
+};
+
+/* ---------- 4. curso, ano ou período e componente ---------- */
+var OUTRO = 'Outro (não está na lista)';
+function pintarComponente() {
+  esquecerCampos(['curso', 'periodo', 'componente']);
+  var doCurso = COMPONENTES[D.curso] || {}, ano = /Integrado/.test(D.curso || ''), nome = ano ? ' ano' : ' período', n = parseInt(D.periodo, 10) || 0, lista = doCurso[n] || [], periodos = [];
+  for (var i = 1; i <= Math.max.apply(null, Object.keys(doCurso).map(Number).concat(0)); i++) periodos.push(i + 'º' + nome);
+  var limpar = function (ks) { ks.forEach(function (x) { delete D[x]; }); guardarRascunho(); pintarComponente(); };
+  var s = h('select', { id: 'c-componente', disabled: !n }, [h('option', { value: '', text: n ? 'Escolha' : 'Escolha primeiro o ' + (ano ? 'ano' : 'período') })].concat(lista.concat(OUTRO).map(function (x) { return h('option', { value: x, text: x }); })));
+  var escrito = h('input', { id: 'c-outro', type: 'text', maxlength: 150, autocomplete: 'off', 'aria-label': 'Nome do componente', value: D.escolha === OUTRO ? D.componente || '' : '' }), extra = h('div', { hidden: D.escolha !== OUTRO, style: 'margin-top:10px' }, [h('p', { class: 'dica', text: 'Escreva o nome do componente, como está no projeto do curso.' }), escrito]);
+  s.value = D.escolha || '';
+  s.onchange = function () { D.escolha = s.value; D.componente = s.value === OUTRO ? '' : s.value; extra.hidden = s.value !== OUTRO; if (!extra.hidden) { escrito.value = ''; escrito.focus(); } mudou('componente'); };
+  escrito.oninput = function () { D.componente = escrito.value; mudou('componente'); };
+  escrito.onblur = function () { conferirCampo('componente', true); };
+  preencher(COMPONENTE, [h('h2', { text: '4. Componente curricular' }),
+    listaDe('curso', 'Curso', CFG.cursos, { travada: !!D.daLista, aoMudar: function () { limpar(['periodo', 'escolha', 'componente']); document.getElementById('c-curso').focus(); } }),
+    listaDe('periodo', ano ? 'Ano do componente' : 'Período do componente', periodos, { travada: !D.curso, vazia: D.curso ? 'Escolha' : 'Escolha primeiro o curso', aoMudar: function () { limpar(['escolha', 'componente']); document.getElementById('c-periodo').focus(); } }),
+    campo('componente', n ? 'Componente curricular do ' + n + 'º' + nome : 'Componente curricular', 'Um só por requerimento. TCC, estágio supervisionado e atividades complementares não são aceitos.', [s, extra], [s])]);
+  resumirErros(false);
+}
+
+/* ---------- 3. orientações e 5. o que muda com o tipo de pedido ---------- */
+var TEXTO = {
+  aproveitamento: ['Os documentos devem estar assinados pelo gestor da instituição de origem, em papel timbrado e carimbado.', 'A equivalência mínima é de 75% da carga horária e do conteúdo.', 'O aproveitamento não libera pré-requisito automaticamente.', 'Faça um requerimento para cada componente curricular.'],
+  proficiencia: ['É preciso estar matriculado no componente, nunca ter reprovado nele e nunca ter pedido o exame dele.', 'Você continua obrigado a frequentar as aulas durante o processo.', 'O professor liga para marcar o horário do exame, no Campus Gurupi.', 'A nota mínima é 6,0. Se reprovar, você cursa o componente ou pede trancamento.']
+};
+function disciplina(k, titulo, dica) {
+  return h('div', { class: 'disciplina', role: 'group', 'aria-label': titulo }, [h('h3', { text: titulo }), dica ? h('p', { class: 'dica', text: dica }) : null,
+    texto(k + 'nome', 'Descrição', { dica: 'O nome da disciplina no histórico.' }), h('div', { class: 'dupla' }, [texto(k + 'nota', 'Nota', { max: 15 }), texto(k + 'ch', 'CH', { teclado: 'numeric', max: 4, formato: soDigitos, dica: 'Carga horária, em horas.' })])]);
+}
+function pintarTipo() {
+  esquecerCampos(['orientacoes', 'instituicao', 'sigla', 'cursoOrigem', 'd1nome', 'd1nota', 'd1ch', 'd2nome', 'd2nota', 'd2ch', 'justificativa', 'arquivos'].concat(Object.keys(CONFIRMACOES), Object.keys(DOCS).map(function (k) { return 'doc_' + k; })));
+  preencher(ORIENTA, D.tipo ? [h('div', { class: 'aviso' }, [h('p', {}, [h('b', { text: 'Gentileza, leia as orientações' })]), h('ul', {}, TEXTO[D.tipo].map(function (x) { return h('li', { text: x }); }))]), caixa('orientacoes', 'Declaro que li as orientações')] : []);
+  var limites = function () { return campo('arquivos', 'Documentos', 'Em PDF ou foto do original, até 10 MB cada um e 15 MB no total. As fotos são reduzidas antes de enviar.', [], []); };
+  preencher(DO_TIPO, D.tipo === 'aproveitamento' ? [
+    h('h2', { text: '5. O que você já cursou' }),
+    texto('instituicao', 'Nome da Instituição de Ensino'), texto('sigla', 'Sigla da Instituição de Ensino', { max: 30, dica: 'Exemplo: UFT.' }), texto('cursoOrigem', 'Curso de origem', { dica: 'O curso que você fazia nessa instituição.' }),
+    disciplina('d1', 'Disciplina 1'), disciplina('d2', 'Disciplina 2 (opcional)', 'Só se você precisou de duas disciplinas para corresponder ao componente.'),
+    limites(), anexo('historico', 'Histórico Acadêmico', 'Parcial ou final, com notas, carga horária e frequência.'),
+    anexo('ementa', 'Plano de Ensino (Ementas)', 'De cada disciplina cursada. Se no seu histórico ela aparece como "Aproveitamento de Estudos", envie a ementa da instituição onde você cursou de verdade.'),
+    anexo('autorizacao', 'Autorização ou reconhecimento do curso de origem', 'Pode ser a portaria ou outro documento oficial.')
+  ] : D.tipo === 'proficiencia' ? [
+    h('h2', { text: '5. Seu conhecimento' }),
+    limites(), anexo('comprovante', 'Documento que comprova o conhecimento adquirido', 'Por exemplo: certificado, diploma ou declaração de trabalho.'),
+    texto('justificativa', 'Justificativa do pedido', { linhas: true, max: LIMITE.texto, dica: 'Conte como você aprendeu o conteúdo.' }),
+    h('div', { class: 'campo' }, [h('span', { class: 'rotulo', text: 'Confirme as três condições' })])].concat(Object.keys(CONFIRMACOES).map(function (k) { return caixa(k, CONFIRMACOES[k]); })) : []);
+  resumirErros(false);
+}
+
+abrirFormulario({
+  chave: 'ae_req3', acao: 'requerimento', nome: 'requerimento', ini: 'requerimentoInicio', fim: 'requerimentoFim', titulo: 'Requerimento', botao: 'Enviar requerimento',
+  regra: errosRequerimento, folha: folhaDoRequerimento, docs: function () { return DOCS_DO_TIPO[D.tipo] || []; },
+  explica: function () { return 'Um requerimento para cada componente curricular. Só a Disciplina 2 é opcional. Aberto até ' + dataHora(CFG.requerimentoFim) + '.'; },
+  partes: function () {
+    var rep = h('div'), pintarRep = function () {
+      esquecerCampos(['repNome', 'repDocumento']);
+      preencher(rep, D.solicitante === 'representante' ? [texto('repNome', 'Nome do representante legal', { max: 120 }), texto('repDocumento', 'Documento do representante legal', { dica: 'RG ou CPF.', max: 40 })] : []);
+    };
+    var nos = [
+      identificacao(ACHAR),
+      h('section', { class: 'parte' }, [h('h2', { text: '2. Dados do estudante' }),
+        texto('nome', 'Nome Completo', { max: 120, auto: 'name', maiusculas: 'words' }),
+        texto('cpf', 'CPF', { teclado: 'numeric', max: 14, formato: mascaraCpf }),
+        texto('email', 'Endereço de e-mail', { tipo: 'email', max: 120, auto: 'email', dica: 'A confirmação vai para este endereço. Use um que você abre sempre.' }),
+        texto('telefone', 'Telefone com WhatsApp', { tipo: 'tel', max: 20, auto: 'tel', dica: 'Com DDD. É por ele que o professor marca o horário do exame.' }),
+        escolha('solicitante', 'Quem está fazendo o pedido?', [['estudante', 'O próprio estudante'], ['representante', 'O representante legal', 'Pai, mãe ou responsável, por exemplo.']], pintarRep), rep]),
+      h('section', { class: 'parte' }, [h('h2', { text: '3. Aproveitamento de Estudos ou Exame de Proficiência' }),
+        escolha('tipo', 'Tipo de pedido', [['aproveitamento', TIPOS.aproveitamento, 'Já cursei o conteúdo em outro curso.'], ['proficiencia', TIPOS.proficiencia, 'Já domino o conteúdo e quero fazer a prova.']], function () { D.orientacoes = false; pintarTipo(); }), ORIENTA]),
+      COMPONENTE, DO_TIPO,
+      h('section', { class: 'parte' }, [h('h2', { text: 'Para terminar' }), privacidade(), h('p', { style: 'margin:18px 0 0' }, [h('a', { href: CFG.linkEdital, target: '_blank', rel: 'noopener', text: 'Abrir o edital em outra página' })]), caixa('aceite', 'Li o edital e aceito suas normas')])];
+    pintarRep(); pintarTipo(); pintarComponente();
+    return nos;
+  },
+  aoAbrir: function () { pintarDados(); procurar(); },
+  resumo: function (d) {
+    var ae = d.tipo === 'aproveitamento', disc = function (k) { return ae && d[k + 'nome'] && d[k + 'nome'] + ', nota ' + d[k + 'nota'] + ', ' + d[k + 'ch'] + ' h'; };
+    return [['Pedido', TIPOS[d.tipo]], ['Componente curricular', d.componente], ['Ano ou período', d.periodo], ['Instituição de ensino', ae && d.instituicao + ' (' + d.sigla + ')'], ['Curso de origem', ae && d.cursoOrigem], ['Disciplina 1', disc('d1')], ['Disciplina 2', disc('d2')], ['Justificativa', !ae && d.justificativa],
+      ['Documentos', d.arquivos.map(function (a) { return a.nome; }).join(', ')], ['Estudante', d.nome], ['CPF', '***.' + d.cpf.slice(4, 11) + '-**'], ['Curso', d.curso],
+      ['E-mail', d.email], ['Telefone', d.telefone], ['Feito por', d.solicitante === 'representante' ? d.repNome + ', representante legal' : 'Estudante']];
+  },
+  recebido: 'Requerimento enviado', outro: 'Fazer outro requerimento',
+  aviso: function () { return 'O resultado preliminar sai em ' + CFG.resultadoPreliminar + ', no portal do campus. Se precisar de recurso, use aqui a matrícula e a data de nascimento.'; },
+  // "achado" sai para o site buscar de novo e mostrar o que já foi enviado. Para o próximo requerimento ficam os dados pessoais, a instituição, o histórico e a autorização; o que é do componente sai
+  depois: function () { ['achado', 'periodo', 'escolha', 'componente', 'd1nome', 'd1nota', 'd1ch', 'd2nome', 'd2nota', 'd2ch', 'justificativa', 'matriculado', 'nuncaReprovou', 'nuncaPediu', 'aceite'].forEach(function (k) { delete D[k]; }); delete ARQ.ementa; delete ARQ.comprovante; }
+});
+</script>
+</body>
+</html>

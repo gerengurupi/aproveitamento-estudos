@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f9e41">
+<title>Aproveitamento de Estudos e Exame de Proficiência – IFTO Campus Gurupi</title>
+<meta name="description" content="Regras, cronograma, requerimento e recurso do edital do Campus Gurupi do IFTO.">
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="comum.css?v=3">
+</head>
+<body>
+<main><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
+<script src="regras.js?v=3"></script>
+<script src="comum.js?v=3"></script>
+<script>
+/** Etapas do cronograma: [quando, o quê, início, fim (o dia inteiro quando não tem hora)] */
+function etapas() {
+  var dia = function (t) { return t.slice(0, 10) + ' 23:59'; }, c = CFG;
+  return [
+    [c.publicacao, 'Publicação do edital', c.publicacao, dia(c.publicacao)],
+    [deAte(c.requerimentoInicio, c.requerimentoFim), 'Requerimento, neste site', c.requerimentoInicio, c.requerimentoFim],
+    [deAte(c.examesInicio, c.examesFim), 'Exames de proficiência, no Campus Gurupi. O professor liga para marcar o horário.', c.examesInicio, dia(c.examesFim)],
+    [c.resultadoPreliminar, 'Resultado preliminar, no portal', c.resultadoPreliminar, dia(c.resultadoPreliminar)],
+    [deAte(c.recursoInicio, c.recursoFim), 'Recurso, neste site', c.recursoInicio, c.recursoFim],
+    [c.decisaoRecursos, 'Decisão dos recursos, no portal', c.decisaoRecursos, dia(c.decisaoRecursos)],
+    [c.resultadoFinal, 'Resultado final, no portal', c.resultadoFinal, dia(c.resultadoFinal)]];
+}
+function porta(nome, href, qual) {
+  var ini = qual + 'Inicio', fim = qual + 'Fim', j = janelaDe(CFG, qual, agora());
+  return h('a', { class: 'porta' + (j === 'aberta' ? '' : ' fechada'), href: href }, [h('b', { text: nome }),
+    emTeste(CFG, agora()) ? 'Aberto só para teste' : j === 'aberta' ? 'Aberto até ' + dataHora(CFG[fim]) : j === 'antes' ? 'Abre em ' + dataHora(CFG[ini]) : 'Prazo encerrado em ' + CFG[fim].slice(0, 10)]);
+}
+function pontos(l) { return h('ul', {}, l.map(function (t) { return h('li', { text: t }); })); }
+
+iniciar(function () {
+  mostrar([
+    h('section', { class: 'capa' }, [
+      h('h1', { text: 'Aproveitamento de Estudos e Exame de Proficiência' }),
+      h('p', { text: (CFG.edital ? 'Edital ' + CFG.edital + ', p' : 'P') + 'ara estudantes do Campus Gurupi do IFTO, ' + semestreTexto() + '. O pedido é gratuito e feito só por aqui.' }),
+      h('div', { class: 'portas' }, [porta('Fazer requerimento', 'requerimento.html', 'requerimento'), porta('Apresentar recurso', 'recurso.html', 'recurso')])]),
+    h('section', { class: 'bloco' }, [h('h2', { text: 'Qual é o seu caso?' }), h('div', { class: 'casos' }, [
+      h('div', { class: 'caso' }, [h('h3', { text: 'Já cursei essa disciplina' }), h('p', { text: 'Peça o aproveitamento de estudos: a disciplina feita em outro curso de igual nível entra no seu histórico.' }),
+        h('h4', { text: 'Tenha em mãos' }), pontos(['Histórico escolar com notas, carga horária e frequência', 'Plano de ensino ou ementa de cada disciplina cursada', 'Documento de autorização ou reconhecimento do curso de origem']),
+        h('h4', { text: 'Regras' }), pontos(['A carga horária e o conteúdo precisam ser iguais em pelo menos 75%.', 'Os documentos devem ter assinatura do gestor da instituição, papel timbrado e carimbo.', 'O aproveitamento não libera pré-requisito automaticamente.'])]),
+      h('div', { class: 'caso exame' }, [h('h3', { text: 'Já domino o conteúdo' }), h('p', { text: 'Peça o exame de proficiência: uma prova que mostra que você sabe a matéria.' }),
+        h('h4', { text: 'Tenha em mãos' }), pontos(['Documento que comprove o seu conhecimento', 'A justificativa do pedido, que você escreve no formulário']),
+        h('h4', { text: 'Regras' }), pontos(['Você precisa estar matriculado na disciplina e continuar assistindo às aulas.', 'A nota mínima é 6,0. Se não passar, cursa a disciplina ou pede trancamento.', 'Só pode pedir uma vez por disciplina, e não vale para disciplina em que já reprovou.'])])])]),
+    h('section', { class: 'bloco' }, [h('h2', { text: 'Cronograma' }), h('ol', { class: 'tempo' }, etapas().map(function (e) {
+      var j = janela(e[2], e[3], agora());
+      return h('li', { class: j === 'encerrada' ? 'passou' : j === 'aberta' ? 'agora' : '' }, [h('span', { class: 'quando' }, [e[0], j === 'aberta' ? h('span', { class: 'selo', text: 'Hoje' }) : null]), h('span', { text: e[1] })]);
+    }))]),
+    h('section', { class: 'bloco' }, [h('h2', { text: 'Vale para os dois pedidos' }), h('div', { class: 'regras' }, [pontos([
+      'Faça um requerimento para cada disciplina.',
+      'TCC, Estágio Curricular Supervisionado e Atividades Complementares não entram.',
+      'O pedido pode ser feito pelo estudante ou pelo representante legal.',
+      'Não aceitamos pedido nem recurso por e-mail, correio ou presencial.',
+      'Quem analisa é a coordenação do curso, junto com o colegiado.'])])]),
+    h('section', { class: 'bloco' }, [h('div', { class: 'acoes' }, [h('a', { class: 'btn sec', href: CFG.linkEdital, text: 'Ler o edital completo' }), h('a', { class: 'btn sec', href: CFG.portal, text: 'Ver os resultados no portal' })]),
+      h('p', { class: 'sub', style: 'margin:18px 0 0;text-align:center' }, [h('a', { href: 'gestor.html', text: 'Área da coordenação' })])])
+  ]);
+}, true);
+</script>
+</body>
+</html>

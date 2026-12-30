@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f9e41">
+<title>Recurso – Aproveitamento de Estudos e Exame de Proficiência</title>
+<meta name="description" content="Formulário de recurso contra o resultado preliminar do edital do Campus Gurupi do IFTO.">
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="comum.css?v=3">
+</head>
+<body>
+<main class="form"><noscript>Este site precisa do JavaScript ligado no navegador.</noscript></main>
+<script src="regras.js?v=3"></script>
+<script src="comum.js?v=3"></script>
+<script src="processo.js?v=3"></script>
+<script src="formulario.js?v=3"></script>
+<script>
+// Matrícula e nascimento trazem os requerimentos da pessoa; ela escolhe um e escreve o recurso (como no site do TCC).
+var QUAL = h('section', { class: 'parte', hidden: true }), DO_PEDIDO = ['registro', 'nome', 'curso', 'tipo', 'componente', 'enviado'];
+function escolher(x) { D.registro = x.registro; D.nome = x.nome; D.curso = x.curso; D.tipo = x.tipo; D.componente = x.componente; D.enviado = x.data; }
+function pintarQual(lista) {
+  delete CAMPOS.registro; delete ERROS.registro; QUAL.innerHTML = ''; QUAL.hidden = !lista.length;
+  if (!lista.length) return;
+  var atual = lista.filter(function (x) { return x.registro === D.registro; })[0] || (lista.length === 1 ? lista[0] : null);
+  DO_PEDIDO.forEach(function (k) { delete D[k]; }); if (atual) escolher(atual);
+  QUAL.appendChild(h('h2', { text: '2. O requerimento' }));
+  QUAL.appendChild(escolha('registro', lista.length === 1 ? 'O recurso é sobre este requerimento' : 'Sobre qual requerimento é o recurso?', lista.map(function (x) { return [x.registro, x.componente, TIPOS[x.tipo] + ', enviado em ' + x.data + (x.recurso ? '. Já tem recurso de ' + x.recurso + ': um novo fica no lugar dele.' : '')]; }),
+    function () { escolher(lista.filter(function (x) { return x.registro === D.registro; })[0]); guardarRascunho(); }));
+}
+var ACHAR = {
+  dica: 'Digite os mesmos dados do requerimento. O site mostra os pedidos que você enviou.',
+  nao: ['Não achamos requerimento com esta matrícula e esta data de nascimento.', 'Confira os dois números. O recurso só vale para quem fez o requerimento no prazo.'], semRede: 'Verifique a internet e toque de novo na data de nascimento.',
+  esquecer: function () { DO_PEDIDO.concat('email').forEach(function (k) { delete D[k]; }); pintarCampos(['email']); pintarQual([]); },
+  achou: function (r) {
+    if (!r.requerimentos.length) { DO_PEDIDO.forEach(function (k) { delete D[k]; }); pintarQual([]); return mostrarBusca('nao', r.nome + ', você não enviou requerimento neste edital.', ['O recurso só vale para quem fez o requerimento no prazo. Dúvidas: ' + CFG.contato + '.']); }
+    if (!D.email) D.email = r.email; pintarCampos(['email']); pintarQual(r.requerimentos);
+    mostrarBusca('achou', 'Encontramos você: ' + r.nome, [r.curso + '.']);
+  }
+};
+abrirFormulario({
+  chave: 'ae_rec2', acao: 'recurso', nome: 'recurso', ini: 'recursoInicio', fim: 'recursoFim', titulo: 'Recurso contra o resultado preliminar', botao: 'Enviar recurso',
+  regra: errosRecurso, folha: folhaDoRecurso, docs: function () { return ['apoio']; },
+  explica: function () { return 'Aberto até ' + dataHora(CFG.recursoFim) + '. Só os documentos de apoio são opcionais.'; },
+  partes: function () {
+    QUAL.hidden = true;
+    return [
+      h('div', { class: 'aviso', style: 'margin:0 0 16px' }, [h('p', { text: 'O recurso só vale por este formulário. Não aceitamos recurso presencial, pelo correio nem por e-mail.' })]),
+      identificacao(ACHAR), QUAL,
+      h('section', { class: 'parte' }, [h('h2', { text: '3. O recurso' }),
+        texto('email', 'E-mail', { tipo: 'email', max: 120, auto: 'email', dica: 'A confirmação do recurso vai para este endereço.' }),
+        texto('fundamentacao', 'Fundamentação do recurso', { linhas: true, max: LIMITE.texto, dica: 'Diga o que está sendo questionado no resultado e por quê.' }),
+        anexo('apoio', 'Documentos de apoio (opcional)', 'O que comprova o que você escreveu. Até 10 MB cada um e 15 MB no total.'), campo('arquivos', '', null, [], []), privacidade()])];
+  },
+  aoAbrir: procurar,
+  resumo: function (d) {
+    return [['Pedido', TIPOS[d.tipo]], ['Componente curricular', d.componente], ['Requerimento enviado em', d.enviado], ['Fundamentação', d.fundamentacao], ['Documentos', d.arquivos.map(function (a) { return a.nome; }).join(', ')],
+      ['Estudante', d.nome], ['Curso', d.curso], ['E-mail', d.email]];
+  },
+  recebido: 'Recurso enviado', outro: 'Fazer outro recurso',
+  aviso: function () { return 'A decisão sai em ' + CFG.decisaoRecursos + ', no portal do campus.'; },
+  depois: function () { DO_PEDIDO.concat('achado', 'fundamentacao').forEach(function (k) { delete D[k]; }); delete ARQ.apoio; }
+});
+</script>
+</body>
+</html>
